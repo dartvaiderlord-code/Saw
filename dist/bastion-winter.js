@@ -90,6 +90,29 @@ function trailMap(map){
       }
     }
   }
+  // A hand sled followed a bend in the loading lane, then stopped at
+  // reception. Runners leave twin compressed channels and a deeper heel.
+  for(const sign of [-1,1]){
+    c.save()
+    c.translate(sign*.36,0)
+    for(const [w,opacity] of [[.267,.071],[.127,.128],[.061,.158]]){
+      c.strokeStyle='rgba(255,24,255,'+opacity+')'
+      c.lineWidth=w
+      c.beginPath();c.moveTo(-5.3,36.4)
+      c.bezierCurveTo(-.84,36.4,-.54,34.46,-.54,32.14)
+      c.bezierCurveTo(-.54,26.8,1.1,27.7,.37,23.21);c.stroke()
+    }
+    c.restore()
+  }
+  for(let i=0;i<26;i++){
+    const z=36.8-.56*i,x=-1.52+.079*i+.47*sin(z*.49)+(i%2?.103:-.103)
+    c.save();c.translate(x,z);c.rotate(-.07-.225*cos(z*.49)+(i%2?.135:-.135))
+    c.fillStyle='rgba(255,255,42,'+(.34+rnd()*.31)+')'
+    c.beginPath();c.roundRect(-.06,.051,.121,.092,.032);c.fill()
+    c.beginPath();c.roundRect(-.069,-.161,.138,.167,.056);c.fill()
+    for(let k=0;k<4;k++)c.fillRect(-.048,-.141+.037*k,.096,.018)
+    c.restore()
+  }
   c.globalCompositeOperation='source-over'
   const texture=new T.CanvasTexture(c.canvas)
   texture.anisotropy=4
@@ -146,7 +169,7 @@ function landscape(group,map,maps,trail,inside,high){
       // Centred derivatives of the snow relief retain fine surface contrast
       // in grazing light without displacing the collision plane.
       if(powderQuality>.5){
-        float relief=grain*.009+drift*.033+ice*.045+scratch*.014-.034*compression;
+        float relief=grain*.002+drift*.008+ice*.021+scratch*.004-.026*compression;
         vec3 n=coatNormal(-vViewPosition,normal,relief);
         normal=normalize(mix(normal,n,1.-smoothstep(7.,23.,d)));
       }
@@ -157,7 +180,7 @@ function landscape(group,map,maps,trail,inside,high){
         vec3 sunny=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.03));
         outgoingLight+=coatSun(normal,V,L,sunny,.74-.37*compression,vec3(.029));
         float glitter=smoothstep(.603,.674,grain)*pow(max(0.,dot(normal,normalize(V+L))),7.);
-        outgoingLight+=sunny*glitter*.56*(1.-smoothstep(3.,11.,d));
+        outgoingLight+=sunny*glitter*.29*(1.-smoothstep(3.,11.,d));
       }
       #include <opaque_fragment>
     `)

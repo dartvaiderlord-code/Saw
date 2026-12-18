@@ -1,3 +1,4 @@
+import {Tracks} from './tracks.js'
 import * as T from './lib/three.module.min.js'
 import {Burst} from './burst.js'
 import {trace} from './fx-contact.js'
@@ -183,6 +184,7 @@ class Debris{
 export class Effects{
   constructor(scene){
     this.debris=new Debris(scene)
+    this.tracks=new Tracks(scene)
     this.charge=charge(scene)
     this.wounds=new Wounds(scene,this)
     this.burst=new Burst(scene)
@@ -279,6 +281,7 @@ export class Effects{
   }
   clear(){
     this.debris.clear()
+    this.tracks.reset()
     this.hazeIndex=0
     this.density=1
     this.linger=null
@@ -426,6 +429,7 @@ export class Effects{
     if(actors?.weaponCamera?.userData)actors.weaponCamera.userData.smoke=smoke
     if(!this.fragmentLife)this.debris.clear()
     this.marks.update(g,dt)
+    this.tracks.advance(g,c,dt,high)
     this.charge(g,high)
     this.flare.intensity*=Math.exp(-dt*32)
     this.motion(g,dt)

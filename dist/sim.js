@@ -4,6 +4,7 @@ import {toggleRecon,cycleRecon,controlRecon,jumpRecon,lookRecon,reconView,tickRe
 import {startAssault,kit,setArsenal,setPose,rappel,climb,gravity,walk} from './assault.js'
 import {tickDevices,destroyDevice,activate,cancelInstall} from './devices.js'
 import {reactor} from './reactor.js'
+import {planCrossing,followCrossing} from './reactor-ai.js'
 import { arena, range, downtown } from './layout.js'
 import { BALANCE as B, weapons, matchGuns } from './balance.js'
 import {island} from './island.js'
@@ -382,7 +383,7 @@ export class Game {
     Object.assign(next,{
       yaw:point.yaw??yawTo(point,{x:0,z:0}), protection:old?timers.protection:0, life:(old?.life||0)+1,
       searchAt:this.elapsed+random(.025,.2), memory:null, roamUntil:0,
-      loudUntil:0, targetLife:0, inspectAt:null, checkAt:null, reaction:random(.48,1.05)
+      loudUntil:0, targetLife:0, inspectAt:null, checkAt:null, crossing:null, nextCrossing:0, reaction:random(.48,1.05)
     })
     if(old) {
       Object.assign(old,next)
@@ -861,6 +862,7 @@ export class Game {
     }
     if(!goal && a.memory && a.forget>this.elapsed && separation(a,a.memory)>1.4**2 && this.nav.canStand(a.memory))
       goal=a.memory
+    if(!goal&&this.map.crossings&&!a.portalCooldown&&Math.random()<.36)goal=planCrossing(this,a)
     if(!goal && !a.portalCooldown && this.portals.length===2 && Math.random()<.14)
       goal=this.portals[+(separation(a,this.portals[0])>separation(a,this.portals[1]))]
     if(!goal) {
@@ -886,14 +888,16 @@ export class Game {
     const cover=a.coverUntil>this.elapsed?a.cover:null
     if(!a.reload&&(!a.ammo||(!target||cover)&&a.ammo<w.mag*.42))this.reload(a)
     a.sprint=a.sprinting=false
+    const crossing=a.crossing&&followCrossing(this,a,dt)
+    if(crossing?.climbing)return crossing
     if(!target){
-      if(!cover&&(!a.destination||this.elapsed>=a.roamUntil||separation(a,a.destination)<.45**2))this.roamDM(a)
-      const move=this.navigate(a,cover||a.destination,dt)
+      if(!crossing&&!cover&&(!a.destination||this.elapsed>=a.roamUntil||separation(a,a.destination)<.45**2))this.roamDM(a)
+      const move=crossing||this.navigate(a,cover||a.destination,dt)
       const alert=a.forget>this.elapsed&&a.memory&&distance(a,a.memory)>1
       const look=alert?yawTo(a,a.memory):Math.atan2(-move.vx,-move.vz)
       a.yaw+=clamp(wrap(look-a.yaw),-dt*4.8,dt*4.8)
       a.pitch*=Math.exp(-dt*5)
-      if(!alert&&!a.reload&&!cover&&distance(a,a.destination)>12){
+      if(!crossing&&!alert&&!a.reload&&!cover&&distance(a,a.destination)>12){
         a.sprint=a.sprinting=true
         move.vx*=1.75;move.vz*=1.75
       }
@@ -918,7 +922,7 @@ export class Game {
     }
     const c=Math.cos(facing),s=Math.sin(facing)
     const step=a.side*(marksman?.77:1.45)
-    const move=cover?this.navigate(a,cover,dt):{vx:step*c-s*a.advance,vz:-step*s-c*a.advance}
+    const move=crossing||(cover?this.navigate(a,cover,dt):{vx:step*c-s*a.advance,vz:-step*s-c*a.advance})
     if(a.reaction<=0&&Math.abs(turn)<.083&&Math.abs(a.pitch-pitch)<.052&&a.ammo&&(!a.reload||w.tube)&&a.cooldown<=1e-7&&
        !target.protection&&!this.wall(eye(a),point)){
       if(!a.burst)a.burst=w.pellets?Math.min(a.ammo,2):w.rpm<250?1:Math.floor(random(2,d>19?4:6))

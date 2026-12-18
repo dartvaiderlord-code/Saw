@@ -37,7 +37,39 @@ function hardware(a,b){
   const {at,B,G,pole}=bay(t,lit,x,y,z,nx,nz)
   const serial=Math.round(Math.abs(x*142+z*79+h*114))%89+10
   const tag=(s,u,v,f,size,bg='#153846',fg='#ffffdf')=>labels.label(s,...at(u,v,f),nx,nz,size,bg,fg)
-  if(kind==='pier'){
+  if(kind==='aerial'){
+    B(0,.477,0,W,.954,D,steel)
+    const p=(j,i)=>{
+      const r=.463-.029*i
+      return [cos(j*TAU/3)*r,.921+i*.526,sin(j*TAU/3)*r]
+    }
+    for(let i=0;i<11;i++)for(let j=0;j<3;j++){
+      const colour=i%4<2?red:white
+      pole(p(j,i),p(j,i+1),.051,colour)
+      pole(p(j,i),p(j+1,i+1),.028,colour,5)
+      pole(p(j,i),p(j+1,i),.033,colour,5)
+      if(i===4||i===8)B(...p(j,i),.154,1.083,.172,white)
+    }
+    pole([0,6.661,0],[0,H,0],.052,steel)
+    G(0,H,0,.131,.173,.136,0xff4821)
+  }else if(kind==='hvac'){
+    B(0,H/2,0,W-.043,H-.059,D-.053,steel)
+    for(const q of sides){
+      B(0,H/2+q*(H/2-.063),0,W,.128,D,navy)
+      B(0,H*.501,q*(D/2-.014),W*.903,H*.693,.057,black)
+      for(let j=0;j<12;j++)B(0,H*(.193+.055*j),q*(D/2+.033),W*.879,.026,.097,grey)
+      for(let i=-1;i<=1;i++)B(i*W*.353,H/2,q*(D/2+.065),.079,H-.098,.068,navy)
+      const u=q*W*.233,f=.362*D
+      drum(t,...at(u,H-.016,0),f,.061,steel,3)
+      drum(t,...at(u,H+.038,0),f*.937,.011,black,3)
+      drum(t,...at(u,H+.046,0),f*.234,.056,grey,3)
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12
+        pole([u,H+.079,0],[u+f*cos(a),H+.079,f*sin(a)],.016,steel,5)
+      }
+    }
+    tag('ВЕНТИЛЯЦИЯ   /   '+serial,.193*W,H*.556,D/2+.104,.824,'#c7bf99','#1e282d')
+  }else if(kind==='pier'){
     // Rolled I-sections. All support shoes remain inside the collider.
     B(0,H/2,0,W*.151,H,D,grey)
     for(const s of sides){
@@ -144,6 +176,25 @@ function hardware(a,b){
     B(0,1.773,r-.014,.666,.366,.114,navy)
     G(.218,1.683,r+.047,.058,.052,.022,0x59efcb)
     tag('РМ  '+serial,0,1.817,r+.049,.556,'#dcc681','#24251d')
+    // Sight glass on the service side. Seal, studs and level gauge fit
+    // inside the same clearance as the support frame.
+    const port=(i,rad,f)=>[rad*cos(i*TAU/24),H*.53+rad*sin(i*TAU/24),-r-f]
+    pole([0,H*.53,-r+.11],[0,H*.53,-r-.022],.371,navy,24)
+    pole([0,H*.53,-r-.022],[0,H*.53,-r-.034],.29,0x0b3847,24)
+    for(let i=0;i<24;i++){
+      pole(port(i,.318,.04),port(i+1,.318,.04),.035,steel,6)
+      if(i%2===0)pole(port(i,.318,.052),port(i,.318,.083),.026,gold,6)
+      if(i>2&&i<10)pole(port(i,.245,.039),port(i+1,.245,.039),.012,0x94cbca,5)
+    }
+    for(const s of sides){
+      const u=s*.573,f=-Math.sqrt(r*r-u*u)
+      pole([u,.41,f-.049],[u,H-.31,f-.049],.049,s<0?gold:teal)
+      for(const v of [.43,H*.48,H-.43])pole([u,v,f-.049],[u,v+.061,f-.049],.074,steel)
+    }
+    B(0,.82,-r+.023,.635,.239,.088,navy)
+    labels.label('ГИДРО  /  '+serial,...at(0,.82,-r-.027),-nx,-nz,.597,'#214658','#ffdb95')
+    for(let j=0;j<7;j++)G(.19-.063*j,.755,-r-.026,.043,.018,.008,j<5?cyan:amber)
+    drum(t,x,y+H-.535,z,r+.016,.092,gold,6,r+.016,24)
   }else if(kind==='desk'){
     const finish=y>1?wood:steel
     B(0,H*.49,0,W-.049,H-.078,D-.08,navy)
@@ -406,6 +457,19 @@ function furnishings(a,m){
         t.box(x+s*.796,y-.109,z,.082,.104,.364,steel,3)
       }
       lights.push([x,y-.342,z,5.928,6.011,colour])
+    }
+  }
+  // Sagging rubber power leads between the winch equipment and the
+  // cable trays. Their clips follow the outside of the permanent lintels.
+  for(const [x,z,nx,nz,W] of [[-9.78,16.142,0,1,11.02],[4.41,-16.143,0,-1,8.314],
+      [23.143,.031,1,0,9.847],[13.967,11.142,0,1,13.71],[-23.146,5.7,-1,0,13.29]]){
+    const {B,pole}=bay(t,lit,x,0,z,nx,nz)
+    for(const h of [3.39,7.011]){
+      for(let j=0;j<3;j++){
+        const p=f=>[(f-.5)*W,h-.32*Math.sin(f*PI*2)**2-.039*j,.293+j*.054]
+        for(let i=0;i<20;i++)pole(p(i/20),p((i+1)/20),.018,j===2?grey:black,4)
+      }
+      for(const q of [-1,0,1])B(q*W/2,h-.056,.156,.118,.181,.492,navy)
     }
   }
   // Shipboard cable trays above the dock, medical and communications galleries.

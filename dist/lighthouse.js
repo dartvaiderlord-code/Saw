@@ -144,6 +144,9 @@ export function buildLighthouse(m,solid,partition,storey){
       signalDeck({along,across,door,board,span,room,put,well})
     }
   }
+  // These labels sit beside the objective pins and the two-storey void.
+  m.rooms.find(r=>r.name==='Оптический цех').labelZ=-5.4
+  m.rooms.find(r=>r.name==='Балкон').labelZ=5.55
   harbour(m,solid)
   // Blind spots remain in the objective rooms. Cameras cover crossings,
   // flanking routes and the void, with their bases attached to solid slabs.

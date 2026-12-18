@@ -236,9 +236,20 @@ export function wetSurface(atlas,ambient,localLight,seconds,quality){
           outgoingLight=mix(outgoingLight,sky,aperture*moist*(.081+.59*edge));
         }
       }
-      #include <opaque_fragment>`)
+      #include <opaque_fragment>`).replace('#include <fog_fragment>',`
+      #include <fog_fragment>
+      #ifdef USE_FOG
+        // The haze behind distant outcrops follows the cloud colour at
+        // their elevation, including when viewed from the roof.
+        if(skinId>6.5&&skinId<7.5&&length(P.xz)>49.){
+          vec3 ray=normalize(P-cameraPosition);
+          float blend=smoothstep(.02,.94,fogFactor)*smoothstep(-.068,.011,ray.y);
+          vec3 sky=skyColour(ray,seconds,.15);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(sky,1.)).rgb,blend);
+        }
+      #endif`)
     finishEdges(sh,{
-      tier:'quality',radius:'mix(.015,.006,gloss)',height:'.0014*(wear+dirt)',
+      tier:'quality',radius:'k==2. ? .001 : mix(.015,.006,gloss)',height:'.0014*(wear+dirt)',
       metal:'(k==3.||k==6.)?.64:0.',roughness:'.73-.46*gloss+.17*(dirt-.51)-.22*moist',
       sun:'vec3(-44.,27.,-35.)',wear:'.14+.27*conductor+.22*crust'
     })

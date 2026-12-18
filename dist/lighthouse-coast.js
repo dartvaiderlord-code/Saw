@@ -1,6 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {footprint,oceanSky} from './lighthouse-shader.js'
-const {cos,sin,PI}=Math,TAU=PI*2
+const {cos,sin,PI}=Math,TAU=PI*2,sides=[-1,1]
 const iron=0x323d40,ivory=0xece3d3,vermilion=0xa63826,amber=0xffb257
 
 // Capped, tapered, circular sections. Concentric segments leave a genuinely
@@ -63,20 +63,55 @@ export function tower(t,lit,labels,{x,z,w,d,low,h}){
 function shoals(t,lit,rand){
   // Dark outcrops at different depths break up the reflection line. Nothing
   // extends into the playable jetty, even at the edge facing the ferry.
-  for(let n=0;n<29;n++){
-    const a=TAU*(n+rand()*.41)/29,r=75+rand()*53,x=cos(a)*r,z=sin(a)*r
+  for(let n=0;n<22;n++){
+    const a=TAU*(n+rand()*.41)/22,r=71+rand()*39,x=cos(a)*r,z=sin(a)*r
     if(z>48&&x<26&&x> -36)continue
-    for(let j=0;j<6;j++){
-      const X=x+(rand()-.5)*24,Z=z+(rand()-.5)*21,H=(.27+rand())*(r-62)*.283
-      const top=[X-2,H-2,Z+2],N=8
-      const belt=Array.from({length:N},(_,i)=>[X+(4+rand()*7)*cos(TAU*i/N),H*rand()*.63-2,Z+(4+rand()*7)*sin(TAU*i/N)])
-      const foot=Array.from({length:N},(_,i)=>[X+15*cos(TAU*i/N),-4.9,Z+15*sin(TAU*i/N)])
-      for(let i=0;i<N;i++){
-        const a=belt[i],b=belt[(i+1)%N]
-        t.quad(a,top,b,b,0x686b68,7)
-        t.quad(foot[i],a,b,foot[(i+1)%N],0x596062,7)
+    for(let j=0;j<4;j++){
+      const X=x+(rand()-.5)*24,Z=z+(rand()-.5)*21,H=(.142+rand())*(r-56)*.289
+      const N=17,rx=4+rand()*11,rz=5+rand()*8
+      const ridge=Array.from({length:N},(_,i)=>[cos(TAU*i/N)*(.58+rand()*.47),
+        sin(TAU*i/N)*(.48+rand()*.61),rand()])
+      let prior
+      for(let k=0;k<6;k++){
+        const f=[1.43,1.08,.912,.734,.639,.018][k],v=[-3.78,-1.92,-.97,.31*H,.75*H,H][k]
+        const belt=ridge.map(([dx,dz,b])=>[X+rx*f*dx+rand()*.76-.44*k,
+          v+(b-.5)*.24*H+rand()*.79,Z+rz*f*dz+rand()*.75-.54*k])
+        if(prior)for(let i=0;i<N;i++){
+          const l=(i+1)%N
+          const c=k<3?0x4c5452:(k===5&&rand()<.52?0x666858:0x696964)
+          t.quad(prior[i],belt[i],belt[l],belt[l],c,7)
+          t.quad(prior[i],belt[l],prior[l],prior[l],c,7)
+        }
+        prior=belt
       }
     }
+  }
+  // Slewing harbour cranes stay beyond the rail so the movement envelope
+  // and the ballistic model remain identical to the layout.
+  for(const [x,z,s] of [[-47,5,1],[47,-21,-1],[-29,-42,1]]){
+    const P=(u,y,v)=>[x+u*s,y,z+v]
+    const box=(u,y,v,w,h,d,c)=>t.box(...P(u,y,v),w,h,d,c,3)
+    const bar=(a,b,r,c)=>t.pole(P(...a),P(...b),r,c,3,7)
+    box(0,-1.417,0,6.39,3.54,6.27,0x59636a)
+    drum(t,x,.239,z,2.095,6.157,iron,3,1.057,18)
+    drum(t,x,6.372,z,1.81,.439,vermilion,3,1.81,18)
+    box(0,7.691,0,3.047,2.061,4.876,0x9d5423)
+    for(const q of sides){
+      box(q*1.531,7.721,.751,.105,1.26,2.167,0x29414b)
+      box(q*1.521,7.082,.783,.164,.073,2.739,0xd78f32)
+      bar([q*1.21,8.52,-1.98],[q*.49,13.241,-1.13],.125,iron)
+      bar([q*1.21,8.52,.23],[q*.49,13.241,-1.13],.125,iron)
+      const arm=(i,f)=>[q*(.983-i*.061),8.446+i*.679+f*(1.747-i*.148),1.534+i*1.73]
+      for(let i=0;i<9;i++){
+        for(const f of [0,1])bar(arm(i,f),arm(i+1,f),.089,0xdd8c36)
+        bar(arm(i,i%2),arm(i+1,1-i%2),.068,0xbd6e2d)
+      }
+      bar([q*.49,13.241,-1.13],arm(7,1),.027,iron)
+      bar(arm(9,0),[q*.21,4.78,17.1],.031,iron)
+    }
+    box(0,4.652,17.1,.628,.551,.52,vermilion)
+    box(0,14.835,17.103,1.124,.782,.825,0xe39c4d)
+    lit.box(...P(0,15.389,17.103),.31,.261,.29,0xff3d26)
   }
   // A pilot boat passes the red buoy beyond the breakwater.
   const X=-9,Z=67
@@ -153,9 +188,16 @@ export function coast(group,t,lit,atlas,seconds,quality,rand){
   dome.renderOrder=422
   const beam=add(new T.CylinderGeometry(.31,4.09,67,20,1,true).rotateZ(Math.PI/2).translate(33.5,0,0),{
     depthWrite:false,side:T.DoubleSide,transparent:true,blending:T.AdditiveBlending,uniforms:{quality},
-    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform float quality;void main(){
-      gl_FragColor=vec4(1.,.86,.61,(.067+.04*quality)*v.y*v.y);
+    vertexShader:`varying vec3 n,eye;varying float axial;
+    void main(){
+      vec4 view=modelViewMatrix*vec4(position,1.);
+      n=normalMatrix*normal;eye=-view.xyz;axial=uv.y;
+      gl_Position=projectionMatrix*view;
+    }`,
+    fragmentShader:`varying vec3 n,eye;varying float axial;uniform float quality;void main(){
+      float chord=abs(dot(normalize(n),normalize(eye)));
+      float mist=chord*chord*(.89+.11*chord);
+      gl_FragColor=vec4(1.,.86,.61,(.039+.041*quality)*axial*axial*mist);
       #include <colorspace_fragment>
     }`
   })
@@ -177,9 +219,12 @@ export function coast(group,t,lit,atlas,seconds,quality,rand){
         vec3 origin=cameraPosition-.5*size;
         vec3 velocity=vec3(3.82,-14.-position.z*3.,1.43);
         vec3 p=origin+mod(position*size+seconds*velocity-origin,size);
-        intensity=(.061+.117*position.x)*(1.-tail*.91)*smoothstep(.59,2.18,length(p-cameraPosition))*
+        intensity=(.096+.169*position.x)*(1.-tail*.91)*smoothstep(.59,2.18,length(p-cameraPosition))*
           (1.-smoothstep(6.,9.2,length(p-cameraPosition)));
-        if(p.y<.19||(p.y<10.98&&enclosed(p.xz)))intensity=0.;
+        bool shelter=p.y<4.4&&(all(lessThan(abs(p.xz-vec2(-15.,32.75)),vec2(6.5,3.)))||
+          all(lessThan(abs(p.xz-vec2(3.,-33.5)),vec2(6.5,3.)))||
+          all(lessThan(abs(p.xz-vec2(37.5,1.)),vec2(3.,6.5))));
+        if(p.y<.19||shelter||(p.y<10.98&&enclosed(p.xz)))intensity=0.;
         gl_Position=projectionMatrix*viewMatrix*vec4(p-velocity*tail*.011,1.);
       }`,
     fragmentShader:`varying float intensity;void main(){
@@ -189,7 +234,7 @@ export function coast(group,t,lit,atlas,seconds,quality,rand){
   }))
   rain.frustumCulled=false;rain.userData.ignoreHits=true;group.add(rain)
   return g=>{
-    beam.rotation.y=.416*seconds.value
+    beam.rotation.y=-.12+.416*seconds.value
     rain.visible=quality.value>.5&&g.graphics?.density!==0
   }
 }

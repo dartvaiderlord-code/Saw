@@ -1,6 +1,8 @@
 import {check} from './checks.mjs'
 import {Game} from '../dist/sim.js'
+import {BALANCE} from '../dist/balance.js'
 import {reactor} from '../dist/reactor.js'
+import {planCrossing} from '../dist/reactor-ai.js'
 import {downtown} from '../dist/layout.js'
 import {distance} from '../dist/navigation.js'
 
@@ -15,6 +17,12 @@ check('Reactor is a separate 16-player arena with connected supplies and protect
     assert.ok(g.nav.canStand(p,.49))
     assert.ok(g.nav.route(g.player,p).length)
     assert.equal(g.ground(p.x,p.z,.22),0)
+  }
+  // Supply triggers are planar, so none may be reached from a bridge,
+  // platform or the far side of a wall.
+  for(const p of g.pickups)for(const b of g.surfaces){
+    const dx=Math.max(0,b.x0-p.x,p.x-b.x1),dz=Math.max(0,b.z0-p.z,p.z-b.z1)
+    assert.ok(Math.hypot(dx,dz)>BALANCE.dm.pickupRadius)
   }
   for(const a of g.actors)for(const b of g.actors)if(a!==b)assert.ok(distance(a,b)>5.99)
   for(const type of ['ammo','health'])assert.equal(g.pickups.filter(p=>p.type===type).length,6)
@@ -70,4 +78,41 @@ check('Reactor bots rotate and respawn without leaving the shell or changing map
   }
   g.newRound()
   assert.equal(g.map,reactor)
+})
+
+check('Bots mount and cross either deck in both directions using two standard vaults',assert=>{
+  for(const path of reactor.crossings){
+    const g=new Game('dm',{variant:1}),[p,a]=g.actors
+    g.actors=[p,a]
+    p.protection=45
+    Object.assign(a,path.entry,{yaw:Math.PI*.265})
+    a.destination=planCrossing(g,a)
+    assert.equal(a.destination,path.entry)
+    let deck=false
+    for(let i=0;i<600&&a.crossing;i++){
+      g.tick(1/60)
+      if(distance(a,reactor.archways[path.bridge])<.6&&Math.abs(a.y-3.2)<.01)deck=true
+    }
+    assert.ok(deck)
+    assert.equal(g.events.filter(e=>e.type==='vault'&&e.id===a.id).length,2)
+    assert.ok(distance(a,path.exit)<.4)
+    assert.equal(a.y,0)
+    assert.equal(a.crossing,null)
+    assert.equal(planCrossing(g,a),null)
+  }
+})
+
+check('An exposed opponent below each deck can draw fire without sending the bot over the side',assert=>{
+  for(const [index,opponent] of [[0,{x:2,z:-4}],[2,{x:5,z:14}]]){
+    const g=new Game('dm',{variant:1}),[p,a]=g.actors
+    g.actors=[p,a]
+    p.protection=3
+    Object.assign(p,opponent)
+    Object.assign(a,reactor.crossings[index].entry,{yaw:Math.PI*.265})
+    a.destination=planCrossing(g,a)
+    g.tick(5.5)
+    assert.ok(g.events.some(e=>e.type==='shot'&&e.id===a.id&&e.y>4.7))
+    assert.equal(a.y,3.2)
+    assert.equal(a.crossing?.stage,2)
+  }
 })

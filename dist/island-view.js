@@ -441,8 +441,9 @@ function townMaterial(tex,tier){
           vec2 parallax=uv0-.109*vec2(dot(ref,vec3(paneNormal.z,0.,-paneNormal.x)),ref.y)
                      /max(.21,dot(ref,paneNormal));
           float slat=.39+.61*smoothstep(.13,.38,fract(parallax.y*15.));
-          float room=fract(dot(floor(loc*vec3(.49,.314,.49)),vec3(.817,.437,.712)));
-          windowRadiance+=vec3(.124,.077,.034)*slat*step(.61,room)*step(.09,parallax.y);
+          vec3 center=loc-vec3(paneNormal.z,0.,-paneNormal.x)*(uv0.x-.5)*1.66-vec3(0.,(uv0.y-.5)*1.52,0.);
+          float room=fract(dot(floor(center*vec3(.49,.314,.49)+.215),vec3(.817,.437,.712)));
+          windowRadiance+=vec3(.116,.073,.036)*slat*step(.61,room)*step(.09,parallax.y);
         }
         windowRadiance*=1.-mullion;
         float stains=texture2D(damp,p*vec2(.781,.298)).g;
@@ -894,6 +895,27 @@ function house(t,b,rand){
       C.box(x+q*4.206,y+2.27,Z+front*1.477,5.17,.337,.072,c,4)
       C.box(x+q*4.206,y+2.29,Z+front*1.524,5.17,.071,.066,0xc5c0a2)
       B.box(x+q*6.77,y,z+front*(dz+.19),.42,2.68,.393,c,4)
+    }
+  }
+  // Weather covers, drip edges and split-system compressors. Only the
+  // district's existing close-range batch carries the slats and brackets.
+  if((military||flats)&&levels>1){
+    for(const s of [-1,1]){
+      const zFace=z+s*(dz+.071)
+      for(let f=1;f<levels;f++){
+        const level=y+3.1*f
+        C.box(x,level-.046,zFace,w-.19,.064,.175,0x806f60,4)
+        if((f+b.id+(s>0?1:0))%3!==0)continue
+        const u=x-4.18,zUnit=z+s*(dz+.229)
+        C.box(u,level+.182,zUnit,.949,.598,.368,0xbdbaaa,4)
+        C.box(u-.089,level+.229,zUnit+s*.187,.661,.472,.024,0x3b4142,4)
+        for(let j=0;j<7;j++)C.box(u-.089,level+.276+j*.059,zUnit+s*.207,.661,.022,.042,0x8c938f,4)
+        C.box(u+.339,level+.558,zUnit+s*.195,.121,.094,.038,0x235f75,4)
+        for(const q of [-1,1])C.box(u+q*.339,level+.132,zUnit,.056,.055,.569,0x554539,4)
+      }
+      const drain=x+s*(dx-.272)
+      for(let f=0;f<levels;f++)C.box(drain,y+f*3.1+.61,z+s*(dz+.112),.182,.087,.19,0x3e3836,4)
+      C.box(drain,y+.069,z+s*(dz+.187),.153,.171,.363,0x525759,4)
     }
   }
   // Interior crossbeams and ceiling fixture.

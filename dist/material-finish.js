@@ -1,7 +1,7 @@
 // Metric edge distances for merged primitives. One 8-byte attribute avoids
 // tessellating thousands of bevels and leaves the atlas UVs available for
 // signage and destructible panels. Coordinates survive rotation and batching.
-import {Uint16BufferAttribute} from './lib/three.module.min.js'
+import {BufferAttribute} from './lib/three.module.min.js'
 
 export function edgeDistances(geo,boxes,cyclic=false){
   const dst=new Uint16Array(geo.attributes.position.count*4)
@@ -23,7 +23,7 @@ export function edgeDistances(geo,boxes,cyclic=false){
       }
     }
   }
-  geo.setAttribute('edgeMM',new Uint16BufferAttribute(dst,4,true))
+  geo.setAttribute('edgeMM',new BufferAttribute(dst,4,true))
 }
 
 // Use the screen-space surface gradient so the same physical height field

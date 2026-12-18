@@ -48,8 +48,11 @@ function layout(g,c,f,large){
   const y=f*3.6,m=g.map
   c.setTransform(1,0,0,1,0,0)
   c.fillStyle='#081c28';c.fillRect(0,0,side,H)
-  const close=large&&!g.widePlan
-  const s=close?Math.min(side/79,H/66):large?Math.min(side/(m.width+2),H/(m.depth+1)):side/(m.width+1)
+  const close=large&&!g.widePlan,coast=m.variant===2
+  // The smaller headland needs a tighter crop. Keep the team's off-plan
+  // markers at the nearest edge and leave a margin around the shutter pins.
+  const extentX=coast?59:79,extentZ=coast?47:66
+  const s=close?Math.min(side/extentX,H/extentZ):large?Math.min(side/(m.width+2),H/(m.depth+1)):side/(m.width+1)
   const cx=side/2
   c.setTransform(s,0,0,s,cx,H/2)
   for(let i=-48;i<=48;i+=3){
@@ -106,15 +109,24 @@ function layout(g,c,f,large){
     c.textAlign='center'
     for(const r of m.rooms){
       if(r.y!==y)continue
-      c.save();c.translate(r.x,r.z)
+      c.save();c.translate(r.x,r.labelZ??r.z)
       if(r.w<4||r.w<5&&r.d>7)c.rotate(-Math.PI/2)
-      c.font='.99px Base';c.fillStyle='#091c27ec'
-      const w=Math.min(r.w<4||r.w<5&&r.d>7?r.d-.2:r.w-.2,c.measureText(r.name).width+.58)
-      c.fillRect(-w/2,-.57,w,1.16);c.fillStyle='#e1f1ef'
-      c.fillText(r.name,0,.32,w-.3);c.restore()
+      // Measure at normal text size. A 1px font rounds glyph advances on
+      // some WebView2 builds before the plan transform is applied.
+      const k=coast?20:1
+      if(coast){c.scale(1/k,1/k);c.letterSpacing='0px'}
+      c.font=coast?'21px Base':'.99px Base';c.fillStyle='#091c27ec'
+      const w=Math.min(r.w<4||r.w<5&&r.d>7?r.d-.2:r.w-.2,c.measureText(r.name).width/k+.58)
+      c.fillRect(-w*k/2,-.57*k,w*k,1.16*k);c.fillStyle='#e1f1ef'
+      c.fillText(r.name,0,.32*k,(w-.3)*k);c.restore()
     }
     c.font='1.24px Mono';c.fillStyle='#91b7be'
-    c.fillText('С Е В Е Р',0,-31.1);c.fillText('Ю Ж Н Ы Й   Д В О Р',0,31.9)
+    if(coast){
+      c.fillText('СЕВЕР',0,close?-21.65:-29.36)
+      c.fillText('ЮГ',0,close?22:34.65)
+    }else{
+      c.fillText('С Е В Е Р',0,-31.1);c.fillText('Ю Ж Н Ы Й   Д В О Р',0,31.9)
+    }
   }
   const feed=g.reconView()
   for(const d of g.recon){
@@ -160,7 +172,8 @@ function layout(g,c,f,large){
     const p=enemy?a.lastSpot:a
     if(f!==level(p)&&a!==g.view)continue
     if(a===g.view&&large&&level(p)!==f)continue
-    c.save();c.translate(close?Math.max(-38,Math.min(38,p.x)):p.x,close?Math.max(-32,Math.min(32,p.z)):p.z)
+    const edgeX=extentX/2-1.5,edgeZ=extentZ/2-1
+    c.save();c.translate(close?Math.max(-edgeX,Math.min(edgeX,p.x)):p.x,close?Math.max(-edgeZ,Math.min(edgeZ,p.z)):p.z)
     c.fillStyle=enemy?'#ff5b2c':a===g.view?'#fff':'#4bedfb'
     if(large)c.scale(.6,.6)
     if(a===g.view){

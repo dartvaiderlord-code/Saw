@@ -104,7 +104,7 @@ jobs:
 
   publish:
     needs: [web, check-windows, check-native]
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')) && github.ref == 'refs/heads/main' && needs.web.result == 'success' && needs.check-windows.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')) && github.ref == 'refs/heads/main' && needs.web.result == 'success' && needs.check-windows.result == 'success' && needs.check-native.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -115,7 +115,6 @@ jobs:
           name: web
           path: out
       - uses: actions/download-artifact@v4
-        if: needs.check-native.result == 'success'
         with:
           name: native
           path: out
@@ -127,23 +126,36 @@ jobs:
         working-directory: out
         run: |
           set -euo pipefail
+          test -s Breakwater-15-Win32-x64.zip
           test -s Breakwater-15-WebView2-x64.zip
           test -s Breakwater-15-Browser-LAN.zip
           for package in *.zip; do unzip -tq "$package"; done
           sha256sum *.zip > SHA256SUMS.txt
           cat > notes.md <<'END'
-          В «Осаде» появилась береговая станция **Маяк**. У неё три этажа, крыша, разные пути штурма и 12 целей. Для дезматча доступна новая карта **Реактор**. Обновлены освещение, материалы и эффекты.
+          **Маяк** — асимметричная карта для осады 5 на 5. Высаживайтесь на причале, у волнолома или на стапеле. Из атриума видно сразу два этажа, на крышу ведут канаты, а через разрушаемые перекрытия можно зайти к цели сверху. Всего на станции 12 целей и 16 камер наблюдения.
 
-          Распакуйте выбранный ZIP в отдельную папку.
+          ![Береговая станция «Маяк»](https://raw.githubusercontent.com/dartvaiderlord-code/Saw/v15.0.0/docs/lighthouse.webp)
 
-          * **WebView2-x64** — запустите Breakwater.exe в Windows 10 или 11 x64. Требуется Microsoft Edge WebView2 Runtime. В комплекте есть резервный Breakwater.html.
+          **Реактор** — дезматч на 16 бойцов под стеклянной крышей машинного зала. На мостах хороший обзор, но нет аптечек. Боты тоже забираются наверх. Для резкой смены направления используйте порталы на флангах.
+
+          ![Машинный зал «Реактора»](https://raw.githubusercontent.com/dartvaiderlord-code/Saw/v15.0.0/docs/reactor.webp)
+
+          Обновлены материалы оружия, экипировки и окружения на всех картах. Высокое качество включает адаптацию к освещению, отражённый свет, контактные тени и отражения на полу в осаде. Отдельные эффекты можно отключить в настройках графики.
+
+          ![Осмотр оружия в игре](https://raw.githubusercontent.com/dartvaiderlord-code/Saw/v15.0.0/docs/weapon.webp)
+
+          Все три кадра сняты в движке при высоком качестве с отключённым интерфейсом.
+
+          ### Как запустить
+
+          Распакуйте один архив целиком в новую папку. Для сетевой осады используйте одинаковую сборку на всех компьютерах.
+
+          * **Win32-x64** — основной вариант для Windows 10 и 11 x64 с Direct3D 11. Откройте Breakwater.exe. Играть с ботами можно без интернета.
+          * **WebView2-x64** — альтернативный клиент Windows. Для Breakwater.exe нужен Microsoft Edge WebView2 Runtime. В комплекте есть резервный Breakwater.html.
           * **Browser-LAN** — откройте Breakwater.html в браузере с WebGL 2. Для комнаты по короткому коду ведущий запускает LAN.cmd или lan.py с Python 3.9 и выше в частной сети.
+
+          Сборки Windows без цифровой подписи. Контрольные суммы приведены в SHA256SUMS.txt.
           END
-          if [[ -s Breakwater-15-Win32-x64.zip ]]; then
-            echo '* **Win32-x64** — клиент Direct3D 11 с собственным сетевым режимом. Запустите Breakwater.exe. Для игры по сети все участники используют этот же архив.' >> notes.md
-          fi
-          echo >> notes.md
-          echo 'Сборки Windows без цифровой подписи. Контрольные суммы архивов приведены в SHA256SUMS.txt.' >> notes.md
           if gh release view "$TAG" --json isDraft --jq '.isDraft' > draft; then
             if ! grep -qx true draft; then
               echo "Release $TAG already published, leaving it unchanged."

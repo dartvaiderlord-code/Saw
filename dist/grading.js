@@ -1,3 +1,4 @@
+import {floorReflection} from './floor-reflections.js'
 import {meter,film} from './exposure.js'
 import {lightEquipment} from './arsenal.js'
 import {Visor} from './atmosphere.js'
@@ -79,6 +80,7 @@ const lighting=`
   uniform vec2 span;
   uniform vec2 px;
   varying vec2 coord;
+  ${floorReflection}
   // A half-size fragment centre can lie on the boundary of four depth
   // texels. Use the same full-size texel for both its Z and its view ray.
   vec3 reconstruct(ivec2 cell){
@@ -153,6 +155,7 @@ const lighting=`
     }
     vec3 albedo=texelFetch(image,cell,0).rgb;
     vec3 bounced=indirect*min(vec3(.76),.135+sqrt(max(vec3(.0),albedo)))*.082;
+    bounced+=sheen(loc,n,jitter);
     // Keep AO in alpha. The two radiance terms are filtered together.
     if(!highlights){gl_FragColor=vec4(bounced,max(.28,shade));return;}
     vec3 glowSum=vec3(0.);
@@ -329,7 +332,7 @@ export class Grade{
     this.meters=[target(false),target(false)]
     this.visor=new Visor()
     this.uniforms={
-      bounce:{value:true},sunDirection:{value:new T.Vector3()},
+      reflectionMode:{value:0},bounce:{value:true},sunDirection:{value:new T.Vector3()},
       lastMeter:{value:null},meterResult:{value:null},resetMeter:{value:true},
       seconds:{value:0},adapt:{value:true},
       shadowHue:{value:new T.Vector3()},sunHue:{value:new T.Vector3()},
@@ -420,6 +423,7 @@ export class Grade{
     u.ssao.value=this.options?.ao!==false
     u.bounce.value=this.options?.bounce!==false&&scale>.71
     u.adapt.value=this.options?.exposure!==false
+    u.reflectionMode.value=this.options?.floorReflections!==false&&scale>.78&&this.map?.panels?(this.map.variant===2?2:1):0
     u.highlights.value=this.options?.bloom!==false
     u.fxaa.value=this.options?.antialias!==false
     u.volumeOn.value=this.options?.volume!==false

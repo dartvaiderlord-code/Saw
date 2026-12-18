@@ -17,6 +17,7 @@ export const groups={
     {key:'ao',label:'Контактные тени · SSAO',initial:true,high:true},
     {key:'bounce',label:'Отражённый свет · SSIL',initial:true,high:true},
     {key:'exposure',label:'Адаптация к освещению',initial:true,high:true},
+    {key:'floorReflections',label:'Отражения в осаде · SSR',initial:true,high:true},
     {key:'antialias',label:'Сглаживание · FXAA',initial:true,high:true},
     {key:'volume',label:'Объёмный свет',initial:true,high:true},
     {key:'bloom',label:'Ореолы ярких источников',initial:true,high:true}

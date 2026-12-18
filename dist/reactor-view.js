@@ -3,6 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {lightField,reflectionPass} from './port.js'
 import {radiance} from './bastion-light.js'
+import {edgeDistances,reliefGLSL} from './material-finish.js'
 import {BALANCE} from './balance.js'
 
 const PI=Math.PI,TAU=2*PI,sin=Math.sin,cos=Math.cos
@@ -12,14 +13,15 @@ const heat=new T.Color(4.5,1.53,.39),arc=new T.Color(.48,2.1,3.8),day=new T.Colo
 const boxShape=new T.BoxGeometry(),poleShapes=new Map(),up=new T.Vector3(0,1,0)
 const vec=new T.Vector3(),normal=new T.Vector3(),rotate=new T.Quaternion(),tint=new T.Color()
 const getTube=n=>{
-  if(!poleShapes.has(n))poleShapes.set(n,new T.CylinderGeometry(1,1,1,n))
+  if(!poleShapes.has(n))poleShapes.set(n,new T.CylinderGeometry(1,1,1,Math.abs(n),1,n<0))
   return poleShapes.get(n)
 }
 
 class Batch{
-  p=[];n=[];c=[];uv=[];i=[]
+  p=[];n=[];c=[];uv=[];i=[];boxes=[]
   shape(g,x,y,z,w,h,d,color,quat,tile){
     const {position:p,normal:n,uv}=g.attributes,offset=this.p.length/3,ix=g.index.array
+    if(g===boxShape)this.boxes.push(offset,w,h,d)
     tint.set(color)
     for(let i=0;i<p.count;i++){
       vec.set(p.getX(i)*w,p.getY(i)*h,p.getZ(i)*d).applyQuaternion(quat)
@@ -53,7 +55,7 @@ class Batch{
     const path=new T.CatmullRomCurve3(points.map(q=>new T.Vector3(...q)))
     for(let i=1;i<=segments;i++){
       const q=path.getPoint(i/segments).toArray()
-      this.line(...prev,...q,r,c,6)
+      this.line(...prev,...q,r,c,-6)
       prev=q
     }
   }
@@ -64,6 +66,8 @@ class Batch{
       g.setAttribute(name,new T.Float32BufferAttribute(data,size));data.length=0
     }
     g.setIndex(this.i);this.i.length=0
+    if(mat.userData.bevel)edgeDistances(g,this.boxes)
+    this.boxes.length=0
     const mesh=new T.Mesh(g,mat)
     mesh.castShadow=cast;mesh.receiveShadow=receive
     group.add(mesh)
@@ -86,6 +90,7 @@ function atlas(batch){
       if(id>=32)throw Error('Reactor atlas overflow')
       tiles.set(key,id)
       c.save();c.translate((id%4)*512,Math.floor(id/4)*256)
+      c.beginPath();c.rect(0,0,512,256);c.clip()
       c.fillStyle=base;c.fillRect(0,0,512,256)
       c.fillStyle=accent;c.fillRect(0,0,512,13);c.fillRect(19,38,51,9)
       c.font='bold 22px Mono, monospace';c.fillText('БЛОК 07    /    R–'+(100+id),85,52)
@@ -151,12 +156,29 @@ function surface(kind,t,field,shared){
   const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:metal?.39:.043,
     roughness:metal?.43:floor?.39:.86,map:decal?t.labels:null,
     normalMap:decal?null:t['flaked-n'],normalScale:new T.Vector2(metal?.37:.69,metal?.37:.69)})
+  const bevel=mat.userData.bevel=metal||kind==='concrete'
   mat.customProgramCacheKey=()=> 'hall-'+kind
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{dirt:{value:t.grime},scaleMap:{value:t.patina},
       finishMap:{value:t[metal?'br-rusty_metal_sheet':'br-concrete']},
       lampGrid:{value:field},paint:{value:t.paint},reflected:shared.image,
       floorVP:shared.projection,power:shared.fade})
+    if(bevel){
+      s.vertexShader='attribute vec4 edgeMM; varying vec4 edgeMeters;\n'+s.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nedgeMeters=edgeMM*65.535;')
+      s.fragmentShader='varying vec4 edgeMeters;\n'+reliefGLSL+s.fragmentShader.replace(
+        '#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        float reach=1.-smoothstep(6.,24.,length(vViewPosition));
+        float corner=min(min(edgeMeters.x,edgeMeters.y),min(edgeMeters.z,edgeMeters.w));
+        float radius=min(${metal?'.015':'.024'},.2*min(edgeMeters.x+edgeMeters.y,edgeMeters.z+edgeMeters.w));
+        float rim=clamp(1.-corner/max(.001,radius),0.,1.);
+        float lip=.67*rim*rim*radius;
+        float buff=rim*reach*(1.-smoothstep(1.,4.,fwidth(corner)/max(.001,radius)));
+        normal=normalize(mix(normal,coatNormal(-vViewPosition,normal,.002*fine+.001*wear-lip),reach));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.444,.381),buff*(.16+.38*wear));
+        roughnessFactor=max(.18,roughnessFactor-.15*buff);`)
+    }
     s.vertexShader='varying vec3 hallP,hallN; varying vec2 meters;\n'+s.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nhallP=position;hallN=normal;meters=uv;')
     s.fragmentShader=`
@@ -191,7 +213,7 @@ function surface(kind,t,field,shared){
       diffuseColor.rgb*=mix(.71,1.18,weather);
       diffuseColor.rgb*=mix(1.,.51,oil*oxide);
       diffuseColor.rgb+=vec3(.057,.045,.032)*grit;
-      
+
       ${metal?`
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.177,.065,.028),oxide*.43);
         diffuseColor.rgb*=mix(.52,1.19,smoothstep(.25,.68,grain));
@@ -250,6 +272,34 @@ function floorPaint(map){
   }
   c.font='bold 1.63px Cond, sans-serif';c.textAlign='center';c.fillStyle='#d2d6c6'
   for(const [x,z,txt] of [[-.4,9.72,'07'],[18,1.3,'В  →'],[-18.12,-6.8,'А'],[-2,-13,'07']])c.fillText(txt,x,z)
+  // Forklift marks follow common turn radii. Dark oil residue around
+  // switch cabinets and dust at the foot of the concrete barriers.
+  c.setLineDash([])
+  let seed=3814
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  for(const [x,z,r,a] of [[-5,-.4,6.9,1.67],[12,14,7.3,1.6],[2,-10,5.4,1.01],[-19.8,20.5,4.6,-1.7],[19.1,-13,4.81,3.8]]){
+    for(const d of [0,1.23]){
+      for(let j=0;j<13;j++){
+        c.strokeStyle='rgba(28,27,25,.073)';c.lineWidth=.024+.046*rand()
+        c.beginPath();c.arc(x,z,r+d+.21*rand(),a+.36*rand(),a+1.84-.35*rand());c.stroke()
+      }
+    }
+  }
+  for(const {x,z,w,d,kind} of map.blocks){
+    if(kind==='shell')continue
+    for(let i=0;i<9;i++){
+      const a=i*.042
+      c.lineWidth=.097
+      c.strokeStyle='rgba(17,17,14,'+(.34/(1+i*.7))+')'
+      c.strokeRect(x-w*.5-a,z-d*.5-a,w+2*a,d+2*a)
+    }
+    const tx=x+(rand()-.5)*w,tz=z+(rand()<.5?1:-1)*d*.5
+    for(let i=0;i<66;i++){
+      c.fillStyle='rgba(23,18,14,'+(.12+.25*rand())+')'
+      const a=rand()*TAU,r=rand()**2*.8
+      c.beginPath();c.arc(tx+cos(a)*r,tz+sin(a)*r,.014+rand()**3*.068,0,TAU);c.fill()
+    }
+  }
   const texture=new T.CanvasTexture(c.canvas)
   texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8
   return texture
@@ -281,6 +331,7 @@ export async function createReactor(scene,map,quality=true){
     all.push(l)
   }
   const lampBox=(x,y,z,w,d,c)=>{metal.box(x,y+.13,z,w+.14,.21,d+.14,ink);lights.box(x,y,z,w,.071,d,c)}
+  // Negative widths select the inward faces of the perimeter shell.
   function face(b,j){
     const a=PI*.5*j,s=sin(a),c=cos(a),width=j%2?b.d:b.w
     const x=b.x+s*(j%2?b.w:b.d)/2,z=b.z+c*(j%2?b.w:b.d)/2
@@ -298,7 +349,7 @@ export async function createReactor(scene,map,quality=true){
   function wheel(s,u,y,v,r){
     const at=a=>s.at(u+r*cos(a),y+r*sin(a),v)
     for(let k=0;k<16;k++){
-      metal.line(...at(k*TAU/16),...at((k+1)*TAU/16),.017,vermillion,6)
+      metal.line(...at(k*TAU/16),...at((k+1)*TAU/16),.017,vermillion,-6)
       if(k%4===0)metal.line(...at(k*TAU/16),...s.at(u,y,v),.013,vermillion,5)
     }
     metal.line(...s.at(u,y,v-.11),...s.at(u,y,v+.03),.037,silver,8)
@@ -376,6 +427,8 @@ export async function createReactor(scene,map,quality=true){
           metal.hose([side.at(u,1.45,.085),side.at(u-.11*L,1.76,.062),
             side.at(.32*L,1.76,.044),side.at(-1.22*L,1.75,.066),
             side.at(-u,1.77,.074),side.at(-u,3.55,.085)],.033,ink,16)
+          side.box(-u,3.55,.076,.25,.32,.153,graphite)
+          side.box(-u,3.58,.163,.214,.23,.033,silver)
         }
       }
       if(gate||i===k%4){
@@ -554,7 +607,7 @@ export async function createReactor(scene,map,quality=true){
   // Perimeter service corridors, clerestories and suspended pipe galleries.
   const sides=[['БЛОК 07',brass],['СЕТЬ',vermillion],['ЦЕХ 7',cyan],['НАСОСЫ',cyan]]
   for(let i=0;i<4;i++){
-    const s=face({x:0,z:0,w:-60,d:-56},i),span=-s.width
+    const s=face({x:0,z:0,w:-map.width,d:-map.depth},i),span=-s.width
     const [label,paint]=sides[i]
     s.box(0,8.15,-.5,span,16.3,1,0x899798,stone)
     s.box(0,1.26,.012,span,2.52,.025,0x395967,stone)
@@ -671,7 +724,7 @@ export async function createReactor(scene,map,quality=true){
       let p=at(0)
       for(let k=1;k<=13;k++){
         const q=at(k/13)
-        metal.line(...p,...q,.027,night,5);p=q
+        metal.line(...p,...q,.027,night,-5);p=q
       }
     }
   }
