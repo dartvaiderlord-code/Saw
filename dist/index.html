@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04151d">
+<title>BREAKWATER — Осада</title>
+<meta name="description" content="Осада 5 на 5 на карте «Белый перевал», королевская битва на 64 участника, тактический бой 3 на 3, дезматч и полигон прямо в браузере.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="assets/white-pass.webp" as="image">
+<link rel="preload" href="assets/brand.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="royale.css">
+<link rel="stylesheet" href="preferences.css">
+<link rel="stylesheet" href="inventory.css">
+<link rel="stylesheet" href="siege.css">
+<link rel="stylesheet" href="lobby.css">
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M5 2.8v18.4c0 .55.65.95 1.15.65l15-9.17a.8.8 0 0 0 0-1.36l-15-9.17c-.5-.3-1.15.1-1.15.65Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="drop" viewBox="0 0 24 24"><path d="M2 11a10.1 10.1 0 0 1 20 0q-3-2-5 0a9.8 9.8 0 0 0-10 0q-3-2-5 0Zm0 0 9 9m11-9-9 9M7 11l4 9m6-9-4 9M7 10q0-6 5-9 5 3 5 9M10.5 19.5h3V23h-3z"/></symbol>
+<symbol id="duel" viewBox="0 0 24 24"><path d="m3 3 4 1 13 13-3 3L4 7zM21 3l-4 1-3 3m-4 7-3 3M3 21l3-3m12 0 3 3m-8-1 7-7M4 13l7 7M21 3l-1 4-3 3"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="m9.5 2-.7 2.7-1.9 1.1-2.7-.7-2.4 4.1L3.7 11v2l-1.9 1.8 2.4 4.1 2.7-.7 1.9 1.1.7 2.7h5l.7-2.7 1.9-1.1 2.7.7 2.4-4.1-1.9-1.8v-2l1.9-1.8-2.4-4.1-2.7.7-1.9-1.1-.7-2.7Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="small" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m0 0m6 0v-6h6"/></symbol>
+<symbol id="keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="1"/><path d="M4.6 9h.1m3.55 0h.1m3.55 0h.1m3.55 0h.1m3.55 0h.1M4.6 12h.1m3.55 0h.1m3.55 0h.1m3.55 0h.1m3.55 0h.1M8 15h8"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M12 22c3-4 8-9 8-13a8 8 0 0 0-16 0c0 4 5 9 8 13z"/><circle cx="12" cy="9" r="3"/></symbol>
+<symbol id="reload" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2-6l-2 2m0-6v6h6"/></symbol>
+<symbol id="hand" viewBox="0 0 24 24"><path d="M8 14V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-6 7H12q-3 0-5-3l-5-7q1-3 4 0Z"/></symbol>
+<symbol id="fire" viewBox="0 0 24 24"><path d="M4 13 14 3l7-1-2 7L9 19zm8-8 7 7M2 16l5 5M3 20l-1 1"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke-width="4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+</defs></svg>
+<canvas id="world" hidden></canvas>
+<main id="menu">
+  <div class="art"></div><div id="sparks"></div>
+  <div class="menuHeader"><img class="crest" src="mark.svg" alt="">
+    <div class="tools"><button id="sound" class="square" aria-label="Выключить звук" title="Выключить звук"><svg><use href="#volume"/></svg></button>
+    <button id="screen" class="square" aria-label="Во весь экран" title="Во весь экран"><svg><use href="#full"/></svg></button></div>
+  </div>
+  <div class="menuMain">
+    <h1>BREAKWATER</h1>
+    <div class="tagline"><i class="bars"></i> Тактический FPS <span></span> <em id="mission">Белый перевал</em></div>
+    <nav>
+      <div class="mapSwitch" role="group" aria-label="Карта осады">
+        <button data-map="0" aria-pressed="true">Белый перевал</button>
+        <button data-map="1" aria-pressed="false" title="Большие открытые залы">Северная галерея</button>
+      </div>
+      <button id="siege" class="action primary"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6c0 4 5 8 9 10 4-2 9-6 9-10V6Z"/><path d="m8 14 4-4 4 4m-8-4 4-4 4 4"/></svg>Осада<small>5 на 5</small></button>
+      <button id="netplay" class="action"><svg viewBox="0 0 24 24"><circle cx="8" cy="7" r="3.5"/><path d="M1.5 20v-2a6.5 5 0 0 1 13 0v2M15 4a3.5 3.5 0 0 1 0 7m3 2a6 5 0 0 1 4.5 5v2"/></svg>Сетевая осада<small>Друзья</small></button>
+      <button id="br" class="action"><svg><use href="#drop"/></svg>Королевская битва<small>64</small></button>
+      <button id="match" class="action"><svg><use href="#play"/></svg>Играть<small>3 на 3</small></button>
+      <button id="dm" class="action"><svg><use href="#duel"/></svg>Дезматч<small>15 мин</small></button>
+      <button id="range" class="action"><svg><use href="#target"/></svg>Полигон</button>
+      <button class="action" data-dialog="options"><svg><use href="#settings"/></svg>Настройки</button>
+    </nav>
+  </div>
+  <div class="menuFooter"><button class="help" data-dialog="guide"><svg><use href="#keys"/></svg>Управление</button>
+    <div class="location"><svg><use href="#map"/></svg><div><span id="locationName">Белый перевал</span><div id="district" class="coordinates">Альпийская станция · 5 на 5</div></div></div>
+  </div>
+</main>
+<section id="network" role="dialog" aria-label="Сетевая осада" hidden>
+  <div class="roomBox">
+    <header><div><div class="netKicker"><i class="bars"></i><select id="netVariant" aria-label="Карта осады"><option value="0">Белый перевал</option><option value="1">Северная галерея</option></select> &nbsp; / &nbsp; До 10 игроков</div><h2>Сетевая осада</h2></div>
+      <button id="netClose" class="square" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
+    <div class="roomGrid">
+      <div id="netBoard">
+        <div id="netSettings"><button id="netSwap">⇄ Стороны</button><select id="netSite" aria-label="Первая цель" title="Первая цель. Дальше комнаты и этажи меняются автоматически."></select><button id="netSpawn" title="Точка высадки"></button><button id="netLevel"></button></div>
+        <div id="netTeams"></div><p id="netLegend"></p>
+        <h3>Ваш комплект <span>Атака / Защита</span></h3><div id="netKit"></div>
+        <div id="netGuns"><label>Основное<select id="preferredGun"></select></label><label>Запасное<select id="sidearm"></select></label></div>
+      </div>
+      <div id="netIdle" hidden><strong>Белый перевал</strong><small>Альпы &nbsp; / &nbsp; Осада</small></div>
+      <aside>
+        <div class="netTabs"><button id="netHost">Создать комнату</button><button id="netJoin">Подключиться</button></div>
+        <h3 id="netTitle"></h3><p id="netInstructions"></p>
+        <label><input id="netLAN" type="checkbox"> Только локальная сеть</label>
+        <button id="netInvite">Создать ссылку</button>
+        <div id="netOutput" hidden><input id="netSend" readonly aria-label="Код для передачи"><button id="netCopy"></button></div>
+        <div id="netRead" hidden><input id="netReceive" autocomplete="off" spellcheck="false" maxlength="17000" aria-label="Код соединения"><button id="netGo"></button></div>
+        <div class="netRow"><output id="netTip" aria-live="polite"></output><button id="netCancel">Отмена</button></div>
+        <p class="netNote">Игра идёт на компьютере ведущего. Прямое подключение раскрывает IP-адреса участникам и может не работать в некоторых сетях. Передавайте коды только друзьям.</p>
+        <button id="netStart" class="action primary"><svg><use href="#play"/></svg>Начать матч</button>
+      </aside>
+    </div>
+  </div>
+</section>
+<div id="loading" hidden><img src="mark.svg" alt=""><strong id="loadText">Загрузка карты «Касба»</strong><div class="loader"></div><button hidden class="action" id="retry">В меню</button></div>
+<section id="game" hidden>
+  <canvas id="overlay"></canvas><div id="netStatus" hidden></div>
+  <output id="frameRate" hidden></output>
+  <div id="damage"></div>
+  <div id="score"></div>
+  <button class="square" id="pauseKey" title="Пауза · Esc" aria-label="Пауза"><svg><use href="#pauseIcon"/></svg></button>
+  <div id="info"></div>
+  <div id="instructions"></div>
+  <div id="inventory" hidden></div>
+  <div id="radar"><canvas width="360" height="360"></canvas></div>
+  <div id="feed"></div>
+  <div id="brHud" hidden>
+    <div id="compass"></div><div id="phase"></div><div id="kit"></div>
+    <div id="outside"></div><div id="signal"></div><div id="altitude"></div>
+    <div id="satchel" hidden></div>
+    <div id="atlas" hidden><canvas id="islandMap" width="1240" height="1240"></canvas><aside><div class="eyebrow"><i class="bars"></i> Остров Ветров</div><h3>Карта <span id="mapZoom"></span></h3><div id="mapStatus"></div><div id="mapPoi"></div><p><i class="safe"></i>Следующий круг</p><p><i class="blue"></i>Граница зоны</p><p><i class="flight"></i>Путь самолёта</p><p><i class="military"></i>Военные объекты</p><p><i class="ping"></i>Ваша отметка</p><small>Колесо · Масштаб<br>СКМ · Весь остров<br>ЛКМ · Отметить место<br>ПКМ · Снять отметку<br>M · Вернуться в игру</small></aside></div>
+  </div>
+  <div id="siegeHud" hidden>
+    <div id="reconHud" hidden><div class="feedBorder"></div><div id="monitor"></div><div class="crossSight"></div><div id="feedStats"></div></div>
+    <div id="sLoc"></div><div id="sKit"></div><div id="sTip"></div><div id="sPing"></div>
+    <div id="floorPlan" hidden><div class="planSheet"><canvas id="planCanvas" width="1280" height="1020"></canvas><div id="planPins"></div></div><aside id="floorKey"></aside></div>
+    <div id="deployment" hidden></div>
+  </div>
+  <div id="choice"></div>
+  <div id="center"></div>
+  <div id="status"></div>
+  <div id="ammo"></div>
+  <svg id="buyPointer" viewBox="0 0 26 30" style="display:none" aria-hidden="true"><path d="M2 2L22 17 13 18 18 27 14 29 9 20 2 26Z" fill="#fff" stroke="#03151e"/></svg>
+  <div id="touch">
+    <div id="pad"><div id="knob"></div></div>
+    <button id="shoot" aria-label="Стрельба"><svg><use href="#fire"/></svg></button>
+    <button id="load" aria-label="Перезарядка"><svg><use href="#reload"/></svg></button>
+    <button id="use" aria-label="Взаимодействие"><svg><use href="#hand"/></svg></button>
+    <button id="scope" aria-label="Прицел"><svg><use href="#target"/></svg></button>
+  </div>
+</section>
+<section id="results" hidden>
+  <div class="summary"><div class="tagline" id="resultMode"><i class="bars"></i>Дезматч <span></span> Порт-Азур</div>
+    <header><h2 id="outcome"></h2><div id="finalScore"></div></header>
+    <div id="ranks"></div>
+    <footer><button class="action primary" id="again"><svg><use href="#play"/></svg>Ещё матч</button>
+    <button class="action plain" id="toMenu">В меню</button></footer>
+  </div>
+</section>
+<div id="scrim" hidden>
+  <section class="pane" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+    <header><h2 id="modalHeading"></h2><button class="square" id="closeModal" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
+    <div id="pause" hidden>
+      <button class="action primary" id="resume"><svg><use href="#play"/></svg>Продолжить</button>
+      <button class="action" data-dialog="options"><svg><use href="#settings"/></svg>Настройки</button>
+      <button class="action" data-dialog="guide"><svg><use href="#keys"/></svg>Управление</button>
+      <button class="action plain" id="quit">В главное меню</button>
+    </div>
+    <div id="options" hidden>
+      <div class="settingsTabs" role="tablist" aria-label="Настройки">
+        <button data-tab="basic" role="tab" aria-controls="settings-basic">Общие</button>
+        <button data-tab="video" role="tab" aria-controls="settings-video">Графика</button>
+        <button data-tab="effects" role="tab" aria-controls="settings-effects">Эффекты</button>
+        <button data-tab="keys" role="tab" aria-controls="settings-keys">Клавиши</button>
+      </div>
+      <div id="settingsScroll">
+        <section id="settings-keys" role="tabpanel" hidden>
+          <div class="bindingHead">
+            <div class="segment" role="group" aria-label="Профиль управления">
+              <button data-profile="siege">Осада</button><button data-profile="other">Другие режимы</button>
+            </div>
+            <p role="status"></p>
+          </div>
+          <div class="bindingList"></div>
+        </section>
+        <section id="settings-basic" role="tabpanel">
+          <div class="row"><label for="sensitivity">Чувствительность</label><output id="sensVal"></output></div><input id="sensitivity" type="range" min="20" max="200" step="5">
+          <div class="row"><label for="level">Громкость</label><output id="volVal"></output></div><input id="level" type="range" min="0" max="100">
+          <div class="row"><label for="difficulty">Боты · Осада</label><output id="diffVal"></output></div><input id="difficulty" type="range" min="1" max="5" step="1" value="3">
+          <div id="basicFields"></div>
+          <div class="row touch-option"><label>Сенсорные кнопки</label><div class="segment"><button data-touch="auto">Авто</button><button data-touch="on">Вкл</button><button data-touch="off">Выкл</button></div></div>
+        </section>
+        <section id="settings-video" role="tabpanel" hidden>
+          <div class="row"><label>Режим графики</label><div class="segment"><button data-quality="0">Лёгкая</button><button data-quality="1">Высокая</button></div></div>
+          <p id="qualityNote"></p>
+          <div id="videoFields"></div>
+        </section>
+        <section id="settings-effects" role="tabpanel" hidden>
+          <div class="row"><label>Кровь и расчленение</label><div class="segment"><button data-gore="1">Вкл</button><button data-gore="0">Выкл</button></div></div>
+          <div class="subhead">Время до исчезновения</div>
+          <div id="effectsFields"></div>
+          <p>Брызги крови видны и при выключенном дыме. За пятна на поверхностях отвечает «Следы попаданий и пятна». Значение ∞ убирает таймер до конца раунда. При заполнении буфера новые эффекты заменяют самые старые.</p>
+        </section>
+      </div>
+      <footer><button id="resetPanel">Сбросить раздел</button>
+        <button id="apply" class="action primary plain">Готово</button>
+      </footer>
+    </div>
+    <div id="guide" hidden>
+      <p><b>Клавиши по умолчанию</b> · Свой профиль для «Осады» и остальных режимов можно задать в настройках на вкладке «Клавиши». При выборе комплекта и на открытом плане сохраняются экранные подсказки.</p>
+      <p><b>Осада · 5 на 5</b> · Выберите сторону в первом раунде и комплект перед каждым боем. Все наружные двери и окна закрыты досками с начала раунда. Атакующие могут пробить дерево выстрелами или открыть проход зарядом. Сталь вскрывает терморез. Деревянные полы и потолки можно прострелить с обеих сторон. На плане сплошная рамка отмечает настил под ногами, пунктир — над головой. Для установки и обезвреживания на точке A удерживайте F.</p>
+      <p>Нажмите M и выберите номер комнаты на плане или смените цель клавишей T. Автоматически цель меняется каждый раунд, всего 28 точек на трёх этажах и в подвале. Y меняет высадку. Перед выходом в бой Q и E меняют основное оружие, R меняет запасное. Перед штурмом у вас 40 секунд на разведку или подготовку обороны. N пропускает подготовку при игре за атаку с ботами.</p>
+      <p><b>5</b> · Дрон или камеры &nbsp; <b>Колесо</b> · Смена канала &nbsp; <b>ЛКМ</b> · Сканировать &nbsp; <b>ПКМ</b> · Приблизить &nbsp; <b>Пробел</b> · Прыжок дрона. Камеры и дроны можно уничтожить выстрелом.</p>
+      <p><b>Q / E</b> · Наклон влево или вправо. В разделе «Общие» можно выбрать удержание или нажатие для наклонов и прицеливания, а также скрыть подсказки. <b>V</b> · Баррикада на дверь или повреждённое окно в защите. <b>F</b> · Установка и обезвреживание заряда.</p>
+      <p><b>Shift</b> · Тихий шаг &nbsp; <b>C</b> · Присесть &nbsp; <b>Z</b> · Лечь &nbsp; <b>G</b> · Гаджет &nbsp; <b>B</b> · Заряд для пролома или укрепление &nbsp; <b>M</b> · План (0 — подвал, 1–3 — этажи, 4 — крыша, 5 — масштаб) &nbsp; <b>1 / 2</b> · Основное и запасное оружие. Во время монтажа оставайтесь на месте. Повторное нажатие отменяет действие. Бег и прыжок отключены.</p>
+      <p>На фасаде найдите трос с оранжевыми метками. Пробел закрепляет страховку, W и S двигают по высоте, A и D смещают в сторону. На уровне 2-го или 3-го этажа разбейте ставни или используйте B. Пробел переносит в окно или на крышу, X отпускает трос.</p>
+      <p><b>Сетевая осада</b> · При запуске через LAN-сервер войдите по общему шестизначному коду. При прямом подключении ведущий передаёт каждому другу личное приглашение и вводит ответный код. Нажмите на место в команде для добавления или удаления бота. Участники выбирают свой комплект на обе стороны. Во время паузы у гостя игра продолжается.</p>
+      <p><b>Королевская битва</b> · Вы и 63 бота. Покиньте самолёт, направьте парашют к поселению и собирайте снаряжение. Синяя зона наносит урон. Побеждает последний выживший.</p>
+      <p>На военных объектах ищите броню и винтовки, в сёлах — дробовики и P90. Нажмите E для быстрого подбора. В рюкзаке можно выбрать отдельный предмет, сменить оружие и выбросить лишнее.</p>
+      <p><b>Касба · 3 на 3</b> · В атаке установите заряд на точке <b>А</b> и защищайте его до взрыва. В защите удержите точку или обезвредьте заряд. Роли меняются каждый раунд.</p>
+      <p><b>Дробовики</b> · Помповый дробовик заряжается по одному патрону. Нажмите огонь, чтобы прервать зарядку и выстрелить. Двустволка «Дуплет» даёт два мощных выстрела с широким разбросом на короткой дистанции.</p>
+      <p><b>Дезматч</b> · Вы и 15 ботов на улицах Порт-Азура. За 15 минут наберите больше всех устранений. При равном счёте выигрывает тот, кто меньше погибал. Доступны все 11 видов оружия. Клавиши 9 и 0 выбирают Kar98k и РПГ-7, «−» выбирает двустволку «Дуплет». Оружие можно сменить и до возрождения.</p>
+      <p>Зелёный крест даёт 35 HP, золотые полоски пополняют запас патронов, а голубые кольца обозначают парные порталы. Припасы появляются каждые 18 секунд после подбора.</p>
+      <div class="keyrows"><div><span>Движение</span><kbd>W A S D</kbd></div><div><span>Бег / тихий шаг</span><kbd>Shift / Alt</kbd></div><div><span>Прыжок / паркур</span><kbd>Пробел</kbd></div><div><span>Покинуть самолёт / парашют</span><kbd>Пробел</kbd></div><div><span>Подобрать / сесть / выйти</span><kbd>E</kbd></div><div><span>Рюкзак / карта</span><kbd>Tab / M</kbd></div><div><span>Аптечка</span><kbd>H</kbd></div><div><span>Руль и педали</span><kbd>W A S D</kbd></div><div><span>Огонь / прицел</span><kbd>ЛКМ / ПКМ</kbd></div><div><span>Перезарядка</span><kbd>R</kbd></div><div><span>Проверка магазина</span><kbd>C</kbd></div><div><span>Осмотр оружия</span><kbd>F</kbd></div><div><span>Выбор оружия</span><kbd>1 – 0 / −</kbd></div><div><span>Смена оружия вне «Осады»</span><kbd>Q / колесо</kbd></div><div><span>«Гранит» и Kar98k · 3–6×</span><kbd>ПКМ + колесо</kbd></div><div><span>Заряд в Касбе</span><kbd>Зажать E</kbd></div><div><span>Сброс мишеней</span><kbd>T</kbd></div><div><span>Результаты матча</span><kbd>Tab</kbd></div><div><span>Пауза</span><kbd>Esc</kbd></div></div>
+      <p class="touch-option">На телефоне двигайтесь левым стиком и поворачивайте камеру свайпом справа. Для установки или обезвреживания удерживайте кнопку с ладонью.</p>
+      <p id="trauma"></p>
+    </div>
+  </section>
+</div>
+<script type="module" src="main.js"></script>
+</body></html>

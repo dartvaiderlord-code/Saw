@@ -1,0 +1,224 @@
+--- a/binding/egl_context_wrapper.h
++++ b/binding/egl_context_wrapper.h
+@@ -1,4 +1,5 @@
+ /**
++ * Modified for BREAKWATER: native Win32 window surfaces and presentation.
+  * @license
+  * Copyright 2018 Google Inc. All Rights Reserved.
+  * Licensed under the Apache License, Version 2.0 (the "License");
+@@ -37,6 +38,7 @@
+
+ // Provides initialization of EGL/GL context options.
+ struct GLContextOptions {
++  EGLNativeWindowType hwnd = nullptr;
+   bool webgl_compatibility = false;
+   uint32_t client_major_es_version = 3;
+   uint32_t client_minor_es_version = 0;
+@@ -102,6 +104,8 @@
+   EGLDisplay display;
+   EGLConfig config;
+   EGLSurface surface;
++  EGLNativeWindowType hwnd = nullptr;
++  void UpdateWindowSize();
+   uint32_t drawing_buffer_width;
+   uint32_t drawing_buffer_height;
+   GLenum drawing_buffer_format;
+--- a/binding/egl_context_wrapper.cc
++++ b/binding/egl_context_wrapper.cc
+@@ -1,4 +1,5 @@
+ /**
++ * Modified for BREAKWATER: native Win32 window surfaces and presentation.
+  * @license
+  * Copyright 2018 Google Inc. All Rights Reserved.
+  * Licensed under the Apache License, Version 2.0 (the "License");
+@@ -151,6 +152,7 @@
+
+ bool EGLContextWrapper::InitEGL(napi_env env,
+                                 const GLContextOptions& context_options) {
++  hwnd = context_options.hwnd;
+   EGLint major = 0;
+   EGLint minor = 0;
+   bool had_display = false;
+@@ -191,7 +193,8 @@
+     platform_types.push_back(EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE);
+   }
+ #endif
+-  platform_types.push_back(EGL_PLATFORM_ANGLE_TYPE_DEFAULT_ANGLE);
++  platform_types.push_back(hwnd ? EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE
++                                : EGL_PLATFORM_ANGLE_TYPE_DEFAULT_ANGLE);
+ #if defined(__arm__) && defined(EGL_PLATFORM_ANGLE_TYPE_OPENGLES_ANGLE)
+   // Most NVIDIA drivers will not work properly with
+   // EGL_PLATFORM_ANGLE_TYPE_OPENGLES_ANGLE, only enable this option on ARM
+@@ -235,7 +238,7 @@
+     eglGetError();
+   }
+
+-  if (display == EGL_NO_DISPLAY) {
++  if (!hwnd && display == EGL_NO_DISPLAY) {
+     // TODO(kreeger): This is the default path for Mac OS. Determine why egl has
+     // to be initialized this way on Mac OS.
+     EGLDisplay candidate = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+@@ -265,7 +268,8 @@
+   std::cerr << std::endl;
+ #endif
+
+-  EGLint attrib_list[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
++  EGLint attrib_list[] = {EGL_SURFACE_TYPE, hwnd ? EGL_WINDOW_BIT : EGL_PBUFFER_BIT,
++                          EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+                           EGL_RED_SIZE,     8,
+                           EGL_GREEN_SIZE,   8,
+                           EGL_BLUE_SIZE,    8,
+@@ -275,7 +279,7 @@
+                           EGL_NONE};
+
+   EGLint num_config;
+-  if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config)) {
++  if (!eglChooseConfig(display, attrib_list, &config, 1, &num_config) || !num_config) {
+     NAPI_THROW_ERROR(env, "Failed creating a config");
+     return false;
+   }
+@@ -334,7 +338,10 @@
+   EGLint surface_attribs[] = {EGL_WIDTH, (EGLint)context_options.width,
+                               EGL_HEIGHT, (EGLint)context_options.height,
+                               EGL_NONE};
+-  surface = eglCreatePbufferSurface(display, config, surface_attribs);
++  // ANGLE follows the client area of the HWND and resizes its swap
++  // chain on present, without destroying GL state or reparenting the window.
++  surface = hwnd ? eglCreateWindowSurface(display, config, hwnd, nullptr)
++                 : eglCreatePbufferSurface(display, config, surface_attribs);
+   if (surface == EGL_NO_SURFACE) {
+     NAPI_THROW_ERROR(env, "Could not create surface");
+     return false;
+@@ -352,7 +359,18 @@
+     NAPI_THROW_ERROR(env, "Could not make context current");
+     return false;
+   }
++  if (hwnd) eglSwapInterval(display, 1);
+   return true;
++}
++
++void EGLContextWrapper::UpdateWindowSize() {
++  EGLint width = 0, height = 0;
++  if (eglQuerySurface(display, surface, EGL_WIDTH, &width) &&
++      eglQuerySurface(display, surface, EGL_HEIGHT, &height) &&
++      width > 0 && height > 0) {
++    drawing_buffer_width = static_cast<uint32_t>(width);
++    drawing_buffer_height = static_cast<uint32_t>(height);
++  }
+ }
+
+ bool EGLContextWrapper::ResizeSurface(napi_env env, uint32_t width,
+@@ -362,6 +380,10 @@
+     return false;
+   }
+
++  if (hwnd) {
++    UpdateWindowSize();
++    return true;
++  }
+   width = width > 0 ? width : 1;
+   height = height > 0 ? height : 1;
+
+--- a/binding/webgl_rendering_context.h
++++ b/binding/webgl_rendering_context.h
+@@ -1,4 +1,5 @@
+ /**
++ * Modified for BREAKWATER: native Win32 window surfaces and presentation.
+  * @license
+  * Copyright 2018 Google Inc. All Rights Reserved.
+  * Licensed under the Apache License, Version 2.0 (the "License");
+@@ -160,6 +161,7 @@
+   static napi_value Disable(napi_env env, napi_callback_info info);
+   static napi_value DisableVertexAttribArray(napi_env env,
+                                              napi_callback_info info);
++  static napi_value Swap(napi_env env, napi_callback_info info);
+   static napi_value DrawingBufferStorage(napi_env env, napi_callback_info info);
+   static napi_value DrawArrays(napi_env env, napi_callback_info info);
+   static napi_value DrawArraysInstanced(napi_env env, napi_callback_info info);
+--- a/binding/webgl_rendering_context.cc
++++ b/binding/webgl_rendering_context.cc
+@@ -1,4 +1,5 @@
+ /**
++ * Modified for BREAKWATER: native Win32 window surfaces and presentation.
+  * @license
+  * Copyright 2018 Google Inc. All Rights Reserved.
+  * Licensed under the Apache License, Version 2.0 (the "License");
+@@ -2497,6 +2498,7 @@
+       NAPI_DEFINE_METHOD("detachShader", DetachShader),
+       NAPI_DEFINE_METHOD("disable", Disable),
+       NAPI_DEFINE_METHOD("disableVertexAttribArray", DisableVertexAttribArray),
++      NAPI_DEFINE_METHOD("swap", Swap),
+       NAPI_DEFINE_METHOD("drawingBufferStorage", DrawingBufferStorage),
+       NAPI_DEFINE_METHOD("drawArrays", DrawArrays),
+       NAPI_DEFINE_METHOD("drawArraysInstanced", DrawArraysInstanced),
+@@ -3428,8 +3430,10 @@
+   napi_value js_this;
+   nstatus = napi_get_cb_info(env, info, &argc, args, &js_this, nullptr);
+   ENSURE_NAPI_OK_RETVAL(env, nstatus, nstatus);
+-  ENSURE_ARGC_RETVAL(env, argc, 5, nstatus);
+-  argc = std::min(argc, static_cast<size_t>(7));
++  if (argc != 1) {
++    ENSURE_ARGC_RETVAL(env, argc, 5, napi_invalid_arg);
++    argc = std::min(argc, static_cast<size_t>(7));
++  }
+
+   nstatus = napi_new_instance(env, ctor_value, argc, args, instance);
+   ENSURE_NAPI_OK_RETVAL(env, nstatus, nstatus);
+@@ -3449,9 +3453,35 @@
+   napi_value js_this;
+   nstatus = napi_get_cb_info(env, info, &argc, args, &js_this, nullptr);
+   ENSURE_NAPI_OK_RETVAL(env, nstatus, nullptr);
++  GLContextOptions opts;
++  if (argc == 1) {
++    // Object API for the Win32 host. Keep the seven positional arguments
++    // accepted by upstream for offscreen N-API checks.
++    ENSURE_VALUE_IS_OBJECT_RETVAL(env, args[0], nullptr);
++    napi_value options = args[0], handle;
++    ENSURE_NAPI_OK_RETVAL(env, napi_get_named_property(env, options, "hwnd", &handle), nullptr);
++    int64_t native = 0;
++    ENSURE_NAPI_OK_RETVAL(env, napi_get_value_int64(env, handle, &native), nullptr);
++    opts.hwnd = reinterpret_cast<HWND>(static_cast<intptr_t>(native));
++    if (!opts.hwnd || GetWindowThreadProcessId(opts.hwnd, nullptr) != GetCurrentThreadId()) {
++      NAPI_THROW_ERROR(env, "Expected a valid HWND owned by the current thread");
++      return nullptr;
++    }
++    const char* names[] = {"width", "height", "majorVersion", "minorVersion"};
++    const uint32_t defaults[] = {1, 1, 3, 0};
++    for (size_t i = 0; i < 4; ++i) {
++      napi_valuetype type;
++      ENSURE_NAPI_OK_RETVAL(env, napi_get_named_property(env, options, names[i], &args[i]), nullptr);
++      ENSURE_NAPI_OK_RETVAL(env, napi_typeof(env, args[i], &type), nullptr);
++      if (type == napi_undefined) {
++        ENSURE_NAPI_OK_RETVAL(env, napi_create_uint32(env, defaults[i], &args[i]), nullptr);
++      }
++    }
++    ENSURE_NAPI_OK_RETVAL(env, napi_get_boolean(env, false, &args[4]), nullptr);
++    argc = 5;
++  }
+   ENSURE_ARGC_RETVAL(env, argc, 5, nullptr);
+
+-  GLContextOptions opts;
+   nstatus = napi_get_value_uint32(env, args[0], &opts.width);
+   ENSURE_NAPI_OK_RETVAL(env, nstatus, nullptr);
+
+@@ -5739,7 +5769,20 @@
+ #if DEBUG
+   context->CheckForErrors();
+ #endif
++  return nullptr;
++}
++
++/* static */
++napi_value WebGLRenderingContext::Swap(napi_env env, napi_callback_info info) {
++  WebGLRenderingContext *ctx = nullptr;
++  ENSURE_NAPI_OK_RETVAL(env, GetContext(env, info, &ctx), nullptr);
++  auto *egl = ctx->eglContextWrapper_;
++  if (!eglSwapBuffers(egl->display, egl->surface)) {
++    NAPI_THROW_ERROR(env, "ANGLE could not present the D3D11 back buffer");
++    return nullptr;
++  }
++  egl->UpdateWindowSize();
+   return nullptr;
+ }
+
+ /* static */

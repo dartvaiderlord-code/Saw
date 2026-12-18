@@ -1,0 +1,11 @@
+b53f4a091b16a0d0952b8e3bd6027931641386258f96b37db1f0c62c787221d3 https://deb.debian.org/debian/pool/main/b/binutils-mingw-w64/binutils-mingw-w64-x86-64_2.44-3+12+b1_amd64.deb
+8d2c64b886ab4a435a78ddc4cd3b510f149b65fbd6be8472e8f460627562718a https://deb.debian.org/debian/pool/main/g/gcc-mingw-w64/gcc-mingw-w64-base_14.2.0-19+27+b1_amd64.deb
+73a27ee935bec4c81331c3e92c2399e11f161e75fe27898524dcf2bae77f97cb https://deb.debian.org/debian/pool/main/g/gcc-mingw-w64/gcc-mingw-w64-x86-64-win32-runtime_14.2.0-19+27+b1_amd64.deb
+a4d7abc5c9c97380eeac348d3b94d522a04e80028bb825cd44df09d9ba90092f https://deb.debian.org/debian/pool/main/g/gcc-mingw-w64/gcc-mingw-w64-x86-64-win32_14.2.0-19+27+b1_amd64.deb
+97dce5d0d8aff1cade4786ad4ef5078345477a598829afcac2e7f2fbc5399990 https://deb.debian.org/debian/pool/main/m/mingw-w64/mingw-w64-common_12.0.0-5_all.deb
+0bf89cf7454cccb49cd2a46a6f7b33896f6ae3a1a2fe33e02c40be6155bbb385 https://deb.debian.org/debian/pool/main/m/mingw-w64/mingw-w64-x86-64-dev_12.0.0-5_all.deb
+9d84ad232f7e63ac297287b273653b443a3cd7a0613c43a30b3de9f9e20b6425 https://deb.debian.org/debian/pool/main/g/gcc-mingw-w64/g++-mingw-w64-x86-64-win32_14.2.0-19+27+b1_amd64.deb
+6d9b4f1cd283060edb3d9ff4636e076588a1121786458349369b3217fb1379eb https://registry.npmjs.org/node-gles-webgl2/-/node-gles-webgl2-0.5.2.tgz
+6665772ce7a3cec17925f6a8fbdb5f678d758fcbe7b86dca818d12832e084771 https://github.com/electron/electron/releases/download/v40.0.0/electron-v40.0.0-win32-x64.zip
+670494f0cc674059596222c60e5db84fbe80c849d7ffb1c3fbd20e4f55b8ea85 https://nodejs.org/dist/v22.22.0/node-v22.22.0-headers.tar.gz
+29b1f8c74cb600ff522dcb9da5807c752fae6f510868b7f3079851ebf27154ea https://nodejs.org/dist/v22.22.0/win-x64/node.lib

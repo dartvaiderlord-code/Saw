@@ -1,0 +1,8 @@
+The Free Firearm Sound Library
+Field recordings by Ben Jaszczak, Brian Nelson, Kevin Heras, and Matthew Nanney.
+https://opengameart.org/content/the-free-firearm-sound-library
+CC0 1.0 Universal Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Selected transients were cut, high-pass filtered, resampled, levelled and
+combined with original synthesized sounds for this game.

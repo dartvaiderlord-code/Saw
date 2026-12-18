@@ -1,0 +1,13 @@
+Breakwater native graphics module
+
+The gles.node binary contains modified parts of node-gles-webgl2 0.5.2,
+https://registry.npmjs.org/node-gles-webgl2/-/node-gles-webgl2-0.5.2.tgz
+Copyright 2018, 2019 Google Inc. All Rights Reserved.
+Licensed under the Apache License, Version 2.0. See node-gles-webgl2-LICENSE.txt.
+Changes for BREAKWATER add Win32 HWND support, window size tracking and
+presentation through ANGLE and Direct3D 11.
+
+The unmodified ANGLE libraries libEGL.dll and libGLESv2.dll are distributed
+from the Electron v40.0.0 Windows x64 release. See ANGLE-LICENSE.txt,
+Electron-LICENSE.txt and LICENSES.chromium.html for attribution and terms.
+https://github.com/electron/electron/releases/tag/v40.0.0

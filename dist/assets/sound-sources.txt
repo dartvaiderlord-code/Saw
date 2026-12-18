@@ -1,0 +1,228 @@
+КАСБА • Звук
+
+Записи в игре
+
+Исходники перечисленных ниже фрагментов опубликованы по CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Фрагменты обрезаны, отфильтрованы, сведены в моно, выровнены по уровню,
+перекодированы и совмещены с синтезированными слоями. Расстояние, отражения,
+положение источников и перекрытия рассчитываются в игре. Записи хранятся
+в takes.js, foley.js и field.js, звуки не загружаются со сторонних сайтов.
+
+Голоса
+• Реакции на попадания — HaelDB, Male Grunt/Yelling Sounds
+  https://opengameart.org/content/male-gruntyelling-sounds
+• Усилие при травме — qubodup, 15 Vocal Male Strain/Hurt/Pain/Jump Sounds
+  https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+• Тяжёлые ранения и смерть — thebardofblasphemy, Grunts Male Death and Pain
+  https://opengameart.org/content/grunts-male-death-and-pain
+• Дыхание после бега — Nox_Sound, Male_Breath_Fast_Loop_Stereo
+  https://freesound.org/people/Nox_Sound/sounds/554907/
+
+Шаги и снаряжение
+• Камень и песок — Fantozzi, нарезка qubodup
+  https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+• Ткань и кожа, работа с подсумками — HaelDB
+  https://opengameart.org/content/footsteps-leather-cloth-armor
+
+Стрельба
+• Выстрелы — The Free Firearm Sound Library
+  Ben Jaszczak, Brian Nelson, Kevin Heras и Matthew Nanney
+  https://opengameart.org/content/the-free-firearm-sound-library
+  Использованы записи оружия близких классов и калибров. Итоговый звук
+  каждой модели содержит собственные слои выстрела, автоматики и отражений.
+  «Искра» — A_42P, «Вектор» — D_32P, «Гранит» и ПКМ — разные выстрелы M_21P,
+  М870 — K_22P, АКМ — C_28P, револьвер — V_27P, P90 — G_31P.
+• Затвор винтовки «Гранит» — Pjkasinski3, Remington 700 Bolt
+  https://freesound.org/people/Pjkasinski3/sounds/171703/
+  Отдельные фрагменты для отпирания, отвода, досылания и запирания.
+• Помпа — Dentrabert
+  https://freesound.org/people/Dentrabert/sounds/673320/
+• Барабан — shelbyshark
+  https://freesound.org/people/shelbyshark/sounds/501560/
+• Удар гильзы — BlondPanda
+  https://freesound.org/people/BlondPanda/sounds/778028/
+• Защёлки, удар по металлу и шлему — qubodup
+  https://opengameart.org/content/metal-interactions
+• Рикошет — aust_paul
+  https://freesound.org/people/aust_paul/sounds/30932/
+
+Попадания и падение
+• Удар о бетон — Elements-Library
+  https://freesound.org/people/Elements-Library/sounds/683774/
+• Щепки — gristi
+  https://freesound.org/people/gristi/sounds/562187/
+• Удары — Independent.nu, публикация qubodup
+  https://opengameart.org/content/37-hitspunches
+
+Город, эффекты и интерфейс
+• Ветер — florianreichelt
+  https://freesound.org/people/florianreichelt/sounds/459981/
+• Дождь и гром — se2001
+  https://freesound.org/people/se2001/sounds/511348/
+• Чайки — Rango Mango, Solo Seagull Sound Effects
+  https://opengameart.org/content/solo-seagull-sound-effects
+• Взрыв — NenadSimic
+  https://opengameart.org/content/muffled-distant-explosion
+• Портал — noirenex
+  https://freesound.org/people/noirenex/sounds/245731/
+• Нажатие и наведение — Kenney
+  https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+
+Падение мягких тканей и снаряжения
+• Пять вариантов падения, влажные удары, разрывы — magnuswaker. Автор записал
+  падение мяса, сжатие козьего сердца и удар влажного фарша.
+  https://freesound.org/people/magnuswaker/sounds/641046/
+  https://freesound.org/people/magnuswaker/sounds/540077/
+• Глухой удар — jawbutch
+  https://freesound.org/people/jawbutch/sounds/344409/
+• Брызги при падении влажной ткани на мокрые губки — Eneasz
+  https://freesound.org/people/Eneasz/sounds/194456/
+• Мелкие брызги — nebulasnails
+  https://freesound.org/people/nebulasnails/sounds/495117/
+  https://freesound.org/people/nebulasnails/sounds/495118/
+• Ткань куртки и снаряжение — Nox_Sound
+  https://freesound.org/people/Nox_Sound/sounds/555307/
+
+Карабин и гранатомёт
+• Выстрел Mauser 98k холостым патроном и затвор — Walking.With.Microphones
+  https://freesound.org/people/Walking.With.Microphones/sounds/802675/
+  https://freesound.org/people/Walking.With.Microphones/sounds/802673/
+• Поочерёдная зарядка патронами — shelbyshark
+  https://freesound.org/people/shelbyshark/sounds/505201/
+• Выстрел гранатомёта — klangfabrik
+  https://freesound.org/people/klangfabrik/sounds/249298/
+• Перезарядка РПГ-7 — serøutōnin--deprivəd
+  https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725401/
+• Свист летящей ракеты — IENBA
+  https://freesound.org/people/IENBA/sounds/698696/
+• Обработанные шумы взрыва — cejordi84 и Logicogonist
+  https://freesound.org/people/cejordi84/sounds/232398/
+  https://freesound.org/people/Logicogonist/sounds/264031/
+
+Остров Ветров
+• Птицы и сверчки на летнем лугу — DanGasior
+  https://freesound.org/people/DanGasior/sounds/414907/
+• Винтовой самолёт в салоне и снаружи — craigsmith и Breviceps
+  https://freesound.org/people/craigsmith/sounds/437863/
+  https://freesound.org/people/Breviceps/sounds/515293/
+• Набегающий воздух при свободном падении — Henrythetrain
+  https://freesound.org/people/Henrythetrain/sounds/138430/
+• Открытие купола и хлопки ткани — 2create и Maraboop
+  https://freesound.org/people/2create/sounds/620310/
+  https://freesound.org/people/Maraboop/sounds/844390/
+• Ходьба в ботинках по траве — Fission9
+  https://freesound.org/people/Fission9/sounds/521587/
+• Приземление после прыжка — nhill2003
+  https://freesound.org/people/nhill2003/sounds/572459/
+• Застёжка рюкзака — Breviceps
+  https://freesound.org/people/Breviceps/sounds/447937/
+• Двери автомобиля — NachtmahrTV
+  https://freesound.org/people/NachtmahrTV/sounds/556690/
+• Двигатель кроссовера — AndrewAlexander
+  https://freesound.org/people/AndrewAlexander/sounds/369054/
+• Двигатель седана — Dmitry_mansurev64
+  https://freesound.org/people/Dmitry_mansurev64/sounds/748027/
+• Двигатель при наборе оборотов — DigPro120
+  https://freesound.org/people/DigPro120/sounds/558844/
+
+Дополнительные звуковые ориентиры
+Следующие записи изучались как примеры. В дистрибутив они не включены.
+Звуки интерфейса раунда, подтверждения попадания, установки, таймера заряда
+и пополнения запасов синтезируются в игре.
+
+• Дыхание при беге — https://freesound.org/people/florianreichelt/sounds/456037/
+• Работа механизмов — Gary, https://opengameart.org/content/handling-guns
+• Взвод и выброс гильзы — https://freesound.org/people/rammbostein/sounds/436074/
+• Пулемётная лента — https://freesound.org/people/serøutōnin--deprivəd/sounds/882745/
+• Очередь из автомата — https://freesound.org/people/qubodup/sounds/482120/
+• Револьвер .357 — https://freesound.org/people/Jon285/sounds/49512/
+• Магазин P90 — https://freesound.org/people/PNMCarrieRailfan/sounds/682041/
+• Пролёт пули — https://freesound.org/people/Audionautics/sounds/134024/
+• Таймер — https://freesound.org/people/TILIADESIGN/sounds/488813/
+• Сигналы — https://freesound.org/people/Brentanamo/sounds/421599/
+• Аптечка — https://freesound.org/people/KeshaFilm/sounds/471834/
+• Боеприпасы — https://freesound.org/people/zivs/sounds/433770/
+
+Осада / Siege
+All sources below CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Short extracts, high-pass filtered and leveled, encoded as 24 kHz log PCM
+in siege-foley.js. Additional gadget signals and rope friction synthesized.
+• hook — uEffects, Climbing Express Gear.
+  https://freesound.org/people/uEffects/sounds/592005/
+• buckle — Kinoton, Carabiner Attach to Harness.
+  https://freesound.org/people/Kinoton/sounds/399926/
+• snap0, snap1 — utsuru, Wood Crack 4.
+  https://freesound.org/people/utsuru/sounds/183451/
+• snap2, crash — Sonicquinn, Wood Breaking Ply.
+  https://freesound.org/people/Sonicquinn/sounds/518791/
+• fracture — EricsSoundschmiede, SFX wood cracking.
+  https://freesound.org/people/EricsSoundschmiede/sounds/669457/
+• board — kyles, door wood hits impacts small break through clumsy metal thing dall.
+  https://freesound.org/people/kyles/sounds/450793/
+• latch — NapierFreesound, Metal Gate Latch 02.
+  https://freesound.org/people/NapierFreesound/sounds/710871/
+• panel — Anthousai, hit - metallic - metal gate.
+  https://freesound.org/people/Anthousai/sounds/406557/
+• servo — JoontheFloof, Servo 7.
+  https://freesound.org/people/JoontheFloof/sounds/740245/
+• pulseSwitch — Brett_Lavallee, Servo Glitch 2.
+  https://freesound.org/people/Brett_Lavallee/sounds/527233/
+
+Разведка, баррикады и обломки / Recon, barricades and debris
+CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
+Short excerpts cropped, filtered and encoded as 20 kHz log PCM in
+recon-foley.js. Motor recordings are crossfaded for seamless pitch changes.
+• wheels — hookhead, toycarwheels.wav
+  https://freesound.org/people/hookhead/sounds/16031/
+• traction — JeroenWals, electrische auto kort.wav
+  https://freesound.org/people/JeroenWals/sounds/592498/
+• swivel — The_Isot_is_Back, Motor, Small, Electric Eraser
+  https://freesound.org/people/The_Isot_is_Back/sounds/640146/
+• fastener — mismi003, powerdrill.wav
+  https://freesound.org/people/mismi003/sounds/492080/
+• slat0 and beam — spookymodem, Moving Wood.wav
+  https://freesound.org/people/spookymodem/sounds/202104/
+• slat1 and chips — LampEight, Wood panel board debris rummage increasing
+  https://freesound.org/people/LampEight/sounds/400656/
+• chipsB and plaster — magnuswaker, Rubble Trouble and Concrete SMASH 2
+  https://freesound.org/people/magnuswaker/sounds/758580/
+  https://freesound.org/people/magnuswaker/sounds/522099/
+
+Перезарядка оружия · выпуск 14
+
+CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
+В reload-foley.js хранятся 45 обработанных фрагментов в моно, 24 кГц,
+с логарифмическим кодированием. Помимо полевых записей здесь есть шумовое
+оформление, созданное авторами из звуков реквизита и страйкбольных реплик.
+Игра запускает каждый фрагмент в момент соответствующего движения оружия.
+
+• BMacZero — Gun Reload Sound Effects, короткие щелчки фиксаторов и гильз
+  https://opengameart.org/content/gun-reload-sound-effects
+• NoonerBear — Taurus G2c, работа защёлки магазина
+  https://freesound.org/people/NoonerBear/sounds/589845/
+• cheesepuff — Kimber 1911, движение затвора
+  https://freesound.org/people/cheesepuff/sounds/112074/
+• serøutōnin--deprivəd — шумовое оформление смены магазина, ленты и экстракции
+  https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725397/
+  https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/
+  https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/
+  https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/881369/
+  https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/693125/
+• qubodup — установка коробчатого магазина винтовки
+  https://freesound.org/people/qubodup/sounds/855601/
+• moosegravy — четыре разных звука подачи патрона в магазин Sauer 404
+  https://freesound.org/people/moosegravy/sounds/431830/
+• ceremonialchapstick — работа затвора АК
+  https://freesound.org/people/ceremonialchapstick/sounds/142892/
+• tkane0512 — открытие, заряжание и закрытие револьвера
+  https://freesound.org/people/tkane0512/sounds/722902/
+• AugustSandberg — ход затвора Kar98k
+  https://freesound.org/people/AugustSandberg/sounds/508747/
+• JumboSizedFish — шарнир двуствольного макета
+  https://freesound.org/people/JumboSizedFish/sounds/693507/
+• ken788 — звук экстракции
+  https://freesound.org/people/ken788/sounds/386741/
+Для «Дуплета» взят второй дубль 12 калибра K_22P библиотеки The Free
+Firearm Sound Library. Добавлены отдельный синтез импульса, резонансы
+ствольной коробки и ранние отражения.

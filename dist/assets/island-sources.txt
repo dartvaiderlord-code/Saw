@@ -1,0 +1,72 @@
+Остров Ветров / BREAKWATER
+
+Фототекстуры и панорама взяты из библиотеки Poly Haven.
+Лицензия CC0 1.0 Universal
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Дороги, рельеф, здания и небо
+
+br-asphalt.webp
+https://polyhaven.com/a/asphalt_02
+
+br-cliff.webp
+https://polyhaven.com/a/gray_rocks
+
+br-meadow.webp
+https://polyhaven.com/a/grass_ground
+
+br-path.webp
+https://polyhaven.com/a/forest_ground_04
+
+br-mason.webp
+https://polyhaven.com/a/red_bricks_04
+
+br-concrete.webp
+https://polyhaven.com/a/concrete_layers
+
+br-panels.webp
+https://polyhaven.com/a/concrete_slab_wall_02
+
+br-sky.webp
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+
+Растительность
+
+br-bark.webp
+https://polyhaven.com/a/knotted_pine_bark
+
+br-canopy.webp, оригинальная компоновка крон из фотографий ветвей и листьев
+https://polyhaven.com/a/fir_tree_01
+https://polyhaven.com/a/tree_small_02
+
+br-grass.webp, фрагмент атласа травы
+https://polyhaven.com/a/grass_medium_01
+
+Материалы отделки, общие с городскими картами
+
+woodgrain.webp
+https://polyhaven.com/a/rough_wood
+
+grime.webp
+https://polyhaven.com/a/dirty_concrete
+
+patina.webp
+https://polyhaven.com/a/worn_mossy_plasterwall
+
+Изображения адаптированы для WebGL и перекодированы в WebP.
+Геометрия, карта дорог, разметка и вывески создаются в island.js и island-view.js.
+
+Дополнительные материалы Острова Ветров, версия 8
+Poly Haven, CC0
+
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/castle_wall_slates
+https://polyhaven.com/a/cracked_concrete_wall
+https://polyhaven.com/a/rusty_metal_sheet
+
+Источники для изучения композиции открытых пространств и характерных ориентиров
+https://pubg.com/en/game-info/maps/erangel
+https://pubg.wiki.gg/wiki/Erangel
+
+План острова, постройки и ориентиры созданы для BREAKWATER.

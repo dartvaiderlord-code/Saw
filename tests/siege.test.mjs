@@ -1,0 +1,91 @@
+import {check} from './checks.mjs'
+import {Game} from '../dist/sim.js'
+import {BALANCE as B} from '../dist/balance.js'
+
+check('initial side and kit select, prep, deploy, end, fresh geometry and role swap',assert=>{
+  const g=new Game('siege')
+  g.choosing=g.interactive=true
+  g.tick(20)
+  assert.equal(g.time,40)
+  g.force(1)
+  assert.equal(g.attack,1)
+  assert.ok(g.kit(1))
+  assert.equal(g.player.weapon,4)
+  assert.equal(g.player.gadget,'trap')
+  g.deploy()
+  assert.equal(g.phase,'prep')
+  assert.ok(g.gadget())
+  assert.ok(!g.kit(0))
+  g.tick(g.player.install.duration)
+  assert.ok(g.devices.some(d=>d.kind==='trap'))
+  assert.ok(!g.kit(0))
+  const wall=g.map.panels.find(p=>p.kind==='wall')
+  g.map.breach(g,wall)
+  assert.ok(wall.removed)
+  g.finish(0,'Тест')
+  g.tick(B.timers.end+.1)
+  assert.equal(g.attack,0)
+  assert.equal(g.choosing,true)
+  assert.equal(g.score[0],1)
+  assert.ok(!g.map.panels.some(p=>p.reinforced||p.removed&&(p.kind!=='door'||p.exterior)))
+  assert.equal(g.devices.length,0)
+  assert.equal(g.callout,null)
+  g.kit(2)
+  g.deploy()
+  assert.equal(g.phase,'prep')
+  assert.ok(g.action('KeyN'))
+  assert.equal(g.phase,'live')
+  assert.equal(g.player.weapon,2)
+  assert.equal(g.player.gadget,'scan')
+  assert.ok(g.gadget())
+  g.tick(g.player.install.duration+.38)
+  g.tick(.06,{fire:true})
+  assert.ok(g.events.some(e=>e.type==='shot'&&e.id===0))
+})
+check('no sprint or jump, crouch and crawl lower eye and movement speed',assert=>{
+  const g=new Game('siege'),a=g.player
+  g.siegeAI.bot=()=>({})
+  g.phase='live';g.time=120
+  Object.assign(a,{x:0,y:0,z:28})
+  assert.equal(g.jump(),false)
+  for(const [name,h,cap] of [['stand',1.6,3.85],['crouch',1.06,2.15],['prone',.43,1.02]]){
+    assert.ok(g.stance(a,name))
+    g.tick(.12,{forward:1,sprint:true})
+    assert.equal(a.eyeHeight,h)
+    assert.ok(Math.abs(a.speed-cap)<.001)
+    assert.equal(a.sprint,false)
+    assert.equal(a.y,0)
+  }
+})
+check('vertical support survives one bullet, opens under a stationary player after a full cut',assert=>{
+  const g=new Game('siege'),a=g.player
+  g.phase='live';g.time=120;g.siegeAI.bot=()=>({})
+  const deck=g.map.panels.find(p=>p.kind==='floor'&&p.x>0)
+  Object.assign(a,{x:deck.x,y:deck.h,z:deck.z})
+  for(const b of g.actors.slice(1))Object.assign(b,{x:20,z:16,y:0})
+  const ray=g.trace(a,{x:a.x,y:a.y+1.6,z:a.z},0,-Math.PI*.5)
+  assert.ok(ray.hit)
+  assert.ok(deck.removed>=1)
+  g.tick(.5)
+  assert.equal(a.y,deck.h)
+  g.map.breach(g,deck)
+  g.tick(.95)
+  assert.equal(a.y,0)
+})
+check('a charge planted upstairs cannot be defused from the room below',assert=>{
+  const g=new Game('siege')
+  g.round=2;g.nextSite=1;g.newRound();g.phase='live';g.time=120
+  const site=g.map.site, a=g.player, guard=g.actors[5]
+  Object.assign(a,{x:site.x,y:site.y,z:site.z})
+  assert.equal(site.y,3.6)
+  assert.ok(g.canUse(a))
+  g.use(a,B.timers.plant)
+  assert.equal(g.phase,'planted')
+  assert.equal(g.bomb.y,3.6)
+  Object.assign(guard,{x:a.x+.7,z:a.z,y:0})
+  assert.ok(!g.canUse(guard))
+  guard.y=3.6
+  assert.ok(g.canUse(guard))
+  g.use(guard,B.timers.defuse)
+  assert.equal(g.winner,1)
+})
