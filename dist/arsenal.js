@@ -1,4 +1,5 @@
 // The local rig uses one surface program across independently animated pieces.
+import {kitLight,kitGLSL,fabricGLSL,updateKitLight} from './kit-light.js'
 import {duplet} from './duplet.js'
 import * as T from './lib/three.module.min.js'
 import {GLTFLoader} from './lib/addons/loaders/GLTFLoader.js'
@@ -37,7 +38,9 @@ const landscape={value:null}
 const lighting={
   portalGlow:{value:new T.Vector4()},
   rigToWorld:{value:new T.Matrix4()},sunProjection:{value:new T.Matrix4()},
-  shadowAtlas:{value:null},lampField:{value:null},texelSize:{value:0}
+  shadowAtlas:{value:null},texelSize:{value:0},
+  palms:{value:[new T.Vector3(),new T.Vector3()]},
+  receiver:{value:[new T.Vector3(),new T.Vector3()]}
 }
 // The hands have a narrower projection and a separate depth buffer. Project
 // each fragment back into the city's light field in metres before shading.
@@ -48,20 +51,33 @@ export function lightEquipment(camera,port,actors,quality){
   lighting.shadowAtlas.value=active?sun.shadow.map.texture:null
   lighting.rigToWorld.value.copy(camera.matrixWorld)
   lighting.sunProjection.value.copy(sun.shadow.matrix)
-  lighting.lampField.value=port.lamps||null
-  if(!active)return
   const lights=actors.weaponScene.children
   const direct=lights.find(l=>l.isDirectionalLight)
   if(direct){
-    direct.color.setHex(0xffdfba)
-    direct.intensity=sun.intensity
+    direct.color.copy(sun.color)
+    if(active)direct.intensity=sun.intensity
   }
 }
 const layers=new Float32Array(13)
 const ceiling=new T.Vector3()
 let owner=null,life=null,wet=0,age=0,offset=.17
 
-export function updateArsenal(g,camera,dt,quality,image=null){
+// Small analytic contact shadows where the independently animated gloves
+// meet the rifle or the loose magazine. The centres follow the final pose,
+// including the mirrored rig and gestures, without a second depth pass.
+export function setGripShadows(root,left,right,reach){
+  const [a,b]=lighting.palms.value
+  a.set(-.034,-.012,-.006).applyQuaternion(left.quaternion).add(left.position).applyMatrix4(root.matrix)
+  b.set(.021,-.016,.005).applyQuaternion(right.quaternion).add(right.position).applyMatrix4(root.matrix)
+  if(!left.visible)a.set(0,0,20)
+  if(!right.visible)b.set(0,0,20)
+  const [start,end]=lighting.receiver.value
+  start.set(0,.034,.018).applyMatrix4(root.matrix)
+  end.set(0,.046,-reach*.79).applyMatrix4(root.matrix)
+}
+
+export function updateArsenal(g,camera,dt,quality,image=null,port=null){
+  updateKitLight(g,port,quality)
   const actor=g.view
   const p=camera.position
   const glow=lighting.portalGlow.value
@@ -74,9 +90,9 @@ export function updateArsenal(g,camera,dt,quality,image=null){
       break
     }
   }
-  // The island is dry. Ground elevation varies, so test overhead locally.
+  // Check overhead locally so entering shelter stops new precipitation.
   const outdoors=quality&&!g.wall(p,ceiling.set(p.x,p.y+12,p.z),1)
-  const rain=quality&&g.mode!=='br'
+  const rain=kitLight.kitClimate.value!==0
   // The rifle magazine meshes carry a staggered pair of cartridges with
   // identical topology. Display just the first on a last-round inspection.
   const equipmentIndex=Number.isInteger(actor.weapon)&&actor.weapon>=0?actor.weapon+2:-1
@@ -138,7 +154,7 @@ export function gunMaterial(){
     varying vec3 vAxis;
   `
   mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,lighting,{aperture,wearMap:{value:wear},inkMap:{value:stamps},
+    Object.assign(shader.uniforms,lighting,kitLight,{aperture,wearMap:{value:wear},inkMap:{value:stamps},
       landscape,weather,sunlight,transfer,liquidMap:{value:liquid}})
     shader.vertexShader='attribute vec4 _paint;\n'+varying+shader.vertexShader.replace('#include <color_vertex>',`
       #include <color_vertex>
@@ -152,7 +168,16 @@ export function gunMaterial(){
       uniform mat4 rigToWorld;
       uniform mat4 sunProjection;
       uniform sampler2D shadowAtlas;
-      uniform highp sampler3D lampField;
+      ${kitGLSL}
+      ${fabricGLSL}
+      uniform vec3 palms[2];
+      uniform vec3 receiver[2];
+      float gripShade(vec3 p,vec3 n,vec3 pivot,float radius){
+        vec3 diff=pivot-p;
+        float d2=max(dot(diff,diff),.00001);
+        float facing=clamp(.65+.59*dot(n,diff)*inversesqrt(d2),0.,1.);
+        return 1.-.49*facing*(1.-smoothstep(.18,2.4,d2/(radius*radius)));
+      }
       uniform float texelSize;
       uniform float aperture;
       uniform sampler2D wearMap;
@@ -187,12 +212,23 @@ export function gunMaterial(){
         diffuseColor.rgb*=1.+grain*.73+oil*.34;
         diffuseColor.rgb+=vec3(.204,.191,.176)*wear;
         diffuseColor.rgb+=vec3(.019,.011,.005)*metal*patina;
+        float footprint=length(fwidth(vBody));
+        float closeDetail=1.-smoothstep(.00033,.00165,footprint);
+        float nap=0.;
+        // The metal has a machined grain along the barrel underneath the
+        // finish. Broad scuffs expose brighter steel, leaving the grooves.
+        if(metal>.5){
+          float lathe=sin(dot(vBody,vec3(5420.,3860.,57.))+.4*grain)*closeDetail;
+          float brushed=lathe*(.36+.64*exposed);
+          diffuseColor.rgb*=1.+brushed*.123;
+          roughnessFactor=clamp(roughnessFactor+.032*lathe-.059*exposed,.18,.94);
+        }
         if(id==8.){
           // Laminar grain follows the length of the walnut blank.
           float woodT=vBody.y+.53*vBody.x+.02*sin(vBody.z*23.)+.003*oil;
           vec2 uv=vec2(vBody.z*1.35,woodT*18.);
           float grainMap=texture2D(wearMap,uv).r;
-          float pores=sin(woodT*1137.+4.*grainMap+.4*grain);
+          float pores=sin(woodT*1137.+4.*grainMap+.4*grain)*(1.-smoothstep(.0005,.004,footprint));
           diffuseColor.rgb*=.79+.31*grainMap+.127*pores+.33*sin(woodT*126.+oil*2.);
           diffuseColor.rgb+=vec3(.11,.076,.044)*exposed;
           roughnessFactor=clamp(.371+.25*oil+.24*grain+.039*pores,.24,.63);
@@ -202,7 +238,12 @@ export function gunMaterial(){
           float dye=sin(q.x+q.z+sin(q.y*1.6))+cos(q.y*1.34+.5*q.z+sin(q.x*1.4));
           float twill=sin(dot(vBody,vec3(2222.,3466.,3024.)));
           float warp=sin(dot(vBody,vec3(3114.,-1760.,-1809.)));
-          float fibers=.14*twill+.09*warp+.61*grain;
+          vec2 clothUV=vBody.xy+vBody.z*vec2(.36,.82);
+          nap=(.132*twill+.096*warp)*closeDetail;
+          if(id==5.)nap+=.256*ripstop(clothUV,footprint);
+          // Suede and jacket canvas reflect differently as the wrist turns.
+          roughnessFactor=clamp(roughnessFactor+nap*.21+(id==4.?-.11:.044),.58,.96);
+          float fibers=nap+.61*grain;
           diffuseColor.rgb*=.91+fibers+smoothstep(-.4,.15,dye+.5*grain)*(id==5.?.26:.1);
         }
         if(id==7.){
@@ -219,7 +260,8 @@ export function gunMaterial(){
         float drop=0.;
         float stain=0.;
         float region=id==7.?0.:floor(vPaint.z+.5);
-        float film=weather.y*occlusion*(region==3.?0.:1.);
+        float damp=weather.y*occlusion*(region==3.?0.:1.);
+        float film=damp*(kitClimate<-.5?.28:1.);
         float loading=region==0.?transfer.x:region==1.?transfer.y:region==2.?transfer.z:0.;
         if(weather.y>0.){
           // Gravity feeds small beads on exposed panels. A thin wet film
@@ -271,13 +313,31 @@ export function gunMaterial(){
         vec2 dx=normalize(dFdx(st)+vec2(1.e-10));
         vec2 dy=normalize(dFdy(st)+vec2(1.e-10));
         vec2 ripple=vec2(dot(dx,bead),dot(dy,bead));
-        float textureHeight=relief*(.146+.24*cloth)-.21*stain;
+        float textureHeight=relief*(.146+.24*cloth)-.21*stain+.18*nap;
         normal=normalize(normal+tx*(dFdx(textureHeight)-ripple.x)+ty*(dFdy(textureHeight)-ripple.y));
+      `)
+      .replace('#include <lights_physical_fragment>',`
+        // Filter normal-map variance independently of Three's geometry term.
+        vec3 detailDelta=normal-nonPerturbedNormal;
+        roughnessFactor=sqrt(roughnessFactor*roughnessFactor+min(.055,.43*dot(detailDelta,detailDelta)));
+        vec3 levelN=mat3(rigToWorld)*normal;
+        float frost=0.;
+        if(kitClimate<-.5&&id!=7.){
+          // Powder sits on upward-facing surfaces. The field decays when
+          // moving indoors and leaves a thin film as the snow melts.
+          frost=smoothstep(.22,.75,levelN.y)*damp*(1.-stain)*smoothstep(.18,.48,grain+.52*oil+.092*cloth);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.652,.71),frost*.76);
+          metalnessFactor*=1.-frost;
+          roughnessFactor=mix(roughnessFactor,.88,frost);
+        }
+        #include <lights_physical_fragment>
       `)
       .replace('#include <lights_fragment_begin>',`
         vec3 at=(rigToWorld*vec4(-vViewPosition,1.)).xyz;
         float sunMask=weather.w;
-        float tungsten=0.;
+        vec3 uvLamp=kitUVW(at);
+        vec4 localProbe=kitProbe(uvLamp);
+        float tungsten=dot(localProbe.rgb,vec3(.31,.59,.1));
         vec3 towardLight=vec3(0.,1.,0.);
         if(texelSize>0.){
           vec3 mapPoint=(sunProjection*vec4(at,1.)).xyz;
@@ -290,14 +350,13 @@ export function gunMaterial(){
             float s3=unpackRGBAToDepth(texture2D(shadowAtlas,mapPoint.xy-delta));
             sunMask=dot(smoothstep(vec4(-.0008),vec4(.0002),vec4(s0,s1,s2,s3)-mapPoint.z),vec4(.25));
           }
-          vec3 uvLamp=at*vec3(1./96.,1./8.,1./96.)+vec3(.5,0.,.5);
-          tungsten=texture(lampField,uvLamp).r;
-          // Direction of strongest irradiance from the local volume gradient.
-          if(tungsten>.03){
-            vec3 diff=vec3(.0038,.043,.0038);
-            vec3 grad=vec3(texture(lampField,uvLamp+vec3(diff.x,0.,0.)).r,
-              texture(lampField,uvLamp+vec3(0.,diff.y,0.)).r,
-              texture(lampField,uvLamp+vec3(0.,0.,diff.z)).r)-tungsten;
+          // Sphere gradient from the same probe used to light the room.
+          if(tungsten>.012){
+            vec3 diff=kitGridType>1.5?vec3(.0045,.0225,.005625):vec3(.00375,.045,.00375);
+            vec3 luma=vec3(.31,.59,.1);
+            vec3 grad=vec3(dot(kitProbe(uvLamp+vec3(diff.x,0.,0.)).rgb,luma),
+                          dot(kitProbe(uvLamp+vec3(0.,diff.y,0.)).rgb,luma),
+                          dot(kitProbe(uvLamp+vec3(0.,0.,diff.z)).rgb,luma))-tungsten;
             towardLight=normalize((grad+vec3(.002,.012,.001))*mat3(rigToWorld));
           }
         }
@@ -315,7 +374,8 @@ export function gunMaterial(){
         float horizon=1.-smoothstep(.0,.48,abs(worldRay.y-.18));
         vec3 ambient=mix(vec3(.062,.042,.026),vec3(.156,.193,.247),sky);
         ambient+=vec3(.13,.105,.079)*horizon;
-        float reflection=mix(.16,1.,metal)*(1.-stain*.74);
+        float reflection=mix(.16,1.,metal)*(1.-stain*.74)*(1.-frost);
+        if(id==6.)reflection=.92;
         if(weather.z>.5){
           // The viewmodel is composited over a completed scene. Its radiance
           // gives rough conductors a low-frequency reflection of that scene.
@@ -328,14 +388,20 @@ export function gunMaterial(){
         }
         float spec=pow(max(0.,dot(reflected,sunlight)),mix(29.,92.,drop));
         outgoingLight+=ambient*(.044+fresnel*.44+wear*.34+.21*drop)*reflection;
-        outgoingLight+=vec3(1.,.693,.419)*spec*sunMask*(reflection*.115+.38*drop);
+        outgoingLight+=kitSunTint*spec*sunMask*(reflection*.115+.38*drop);
+        if(cloth>.5)outgoingLight+=fibreRim(diffuseColor.rgb,ambient,fresnel,1.-stain,film);
+        if(id==6.){
+          // Sapphire coating shifts from blue to green at oblique angles.
+          vec3 tint=mix(vec3(.14,.41,.58),vec3(.31,.66,.54),fresnel);
+          outgoingLight+=ambient*tint*(.21+.53*fresnel)+kitSunTint*spec*sunMask*.55;
+        }
         outgoingLight+=vec3(.045,.069,.089)*drop*max(0.,reflected.y);
         outgoingLight+=vec3(.023,.0005,.00025)*stain;
         outgoingLight+=diffuseColor.rgb*(id==3.?1.45:.11);
-        vec3 glow=vec3(1.,.435,.143);
+        vec3 glow=localProbe.rgb;
         float nDotL=clamp(dot(normal,towardLight),0.,1.);
         float lampLobe=pow(max(0.,dot(reflected,towardLight)),mix(96.,4.5,roughnessFactor));
-        float warm=tungsten*(.3+tungsten*2.6);
+        float warm=2.14;
         outgoingLight+=warm*glow*(diffuseColor.rgb*(.29+.82*nDotL)+
                        reflection*(.041+fresnel*.22+lampLobe*(.55+.2*drop)));
         // Coat response along chamfered steel edges, blue skylight in shade.
@@ -350,7 +416,18 @@ export function gunMaterial(){
           outgoingLight+=vec3(.081,.78,1.)*flux*(diffuseColor.rgb*(.17+max(0.,dot(beam,normal)))+
             reflection*(.025+.49*glint+.08*fresnel));
         }
-        outgoingLight*=occlusion;
+        if(weather.z>.5){
+          vec3 point=-vViewPosition;
+          if(region==0.){
+            occlusion*=gripShade(point,normal,palms[0],.066);
+            occlusion*=gripShade(point,normal,palms[1],.063);
+          }else if(region<3.){
+            vec3 rod=receiver[1]-receiver[0];
+            float along=clamp(dot(point-receiver[0],rod)/max(.0001,dot(rod,rod)),0.,1.);
+            occlusion*=gripShade(point,normal,receiver[0]+rod*along,.059);
+          }
+        }
+        outgoingLight*=occlusion*(.46+.54*localProbe.a);
         #include <opaque_fragment>
       `)
   }

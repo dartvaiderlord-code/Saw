@@ -111,7 +111,7 @@ function plan(ui,g){
   ui.button('5   '+(g.widePlan?'Приблизить':'Весь участок'),715,60,249,44,()=>{g.widePlan=!g.widePlan})
   ui.button('M   '+(g.choosing?'К комплекту':'В игру'),975,60,251,44,()=>{g.plans=false},true)
   const x=54,y=132,w=867,d=551,ox=x+w/2,oz=y+d/2
-  const scale=g.widePlan?Math.min(w/(m.width+2),d/(m.depth+1)):f===-1?Math.min(w/55,d/34):Math.min(w/78,d/67)
+  const scale=g.widePlan?Math.min(w/(m.width+2),d/(m.depth+1)):m.minY===0?Math.min(w/52,d/39):f===-1?Math.min(w/55,d/34):Math.min(w/78,d/67)
   const X=u=>ox+u.x*scale,Z=u=>oz+u.z*scale
   c.save();c.beginPath();c.rect(x,y,w,d);c.clip()
   box(c,x,y,w,d,'#0b212d')
@@ -167,7 +167,7 @@ function plan(ui,g){
   }
   c.restore()
   const x0=941
-  for(const [i,name] of floors.entries())ui.button(i+'     '+name,x0,y+43*i,285,38,()=>{g.planFloor=i-1},i===f+1)
+  for(const [i,name] of floors.entries())if(i||m.minY!==0)ui.button(i+'     '+name,x0,y+43*i,285,38,()=>{g.planFloor=i-1},i===f+1)
   title(c,'Цель А    /    '+floors[level(target)+1],x0,384,gold)
   tx(c,m.site.name,x0,416,24,ice,'Cond')
   const legends=[['#ee9450','Разрушаемая стена'],['#869dff','Стальное усиление'],[teal,'Союзники и тросы'],['#71e89b','Средства разведки'],[orange,'Метка противника']]
@@ -175,7 +175,7 @@ function plan(ui,g){
     box(c,x0,461+31*i,11,11,col)
     tx(c,str,x0+25,466+31*i,15,dim)
   }
-  wrap(c,g.choosing?'Нажмите на номер комнаты, чтобы сменить цель.':'Для смены этажа используйте клавиши 0–4.',x0,635,280,15)
+  wrap(c,g.choosing?'Нажмите на номер комнаты, чтобы сменить цель.':m.minY===0?'Для смены этажа используйте клавиши 1–4.':'Для смены этажа используйте клавиши 0–4.',x0,635,280,15)
 }
 
 function shop(ui,g){

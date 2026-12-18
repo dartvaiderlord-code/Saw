@@ -55,7 +55,7 @@ int WINAPI wWinMain(HINSTANCE app,HINSTANCE previous,PWSTR args,int show) {
     (void)app;(void)previous;(void)args;(void)show;
     SECURITY_ATTRIBUTES attrs={sizeof(attrs),NULL,TRUE};
     loghandle=open_log(&attrs);
-    log_status("Breakwater Win32 14.0.0 x64",0);
+    log_status("Breakwater Win32 15.0.0 x64",0);
     DWORD n=GetModuleFileNameW(NULL,runtime,CAP);
     WCHAR *sep=n && n<CAP?wcsrchr(runtime,L'\\'):NULL;
     if (!sep) return failed(ERROR_BAD_PATHNAME,L"Не удалось определить папку игры.");

@@ -49,7 +49,19 @@
  #if defined(__arm__) && defined(EGL_PLATFORM_ANGLE_TYPE_OPENGLES_ANGLE)
    // Most NVIDIA drivers will not work properly with
    // EGL_PLATFORM_ANGLE_TYPE_OPENGLES_ANGLE, only enable this option on ARM
-@@ -235,7 +238,7 @@
+@@ -210,6 +213,11 @@
+     std::vector<EGLAttrib> display_attributes;
+     display_attributes.push_back(EGL_PLATFORM_ANGLE_TYPE_ANGLE);
+     display_attributes.push_back(platform_type);
++    // Explicit, opt-in D3D11 software renderer for the Windows CI smoke test.
++    if (hwnd && requested_platform == "warp") {
++      display_attributes.push_back(EGL_PLATFORM_ANGLE_DEVICE_TYPE_ANGLE);
++      display_attributes.push_back(EGL_PLATFORM_ANGLE_DEVICE_TYPE_D3D_WARP_ANGLE);
++    }
+ #if defined(__linux__)
+     // SwiftShader renders pbuffers without X11/Wayland surface extensions, and
+     // a headless process has no X11 or Wayland display to open.
+@@ -235,7 +243,7 @@
      eglGetError();
    }
 

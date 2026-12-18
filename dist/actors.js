@@ -11,6 +11,7 @@ import {groundY,fractureSystem} from './fracture.js'
 import {weapons} from './balance.js'
 import {duplet,hingeBarrels,serviceGrip,cartridgePose} from './duplet.js'
 import {arsenal} from './arsenal.js'
+import {kitLight,kitGLSL,fabricGLSL,unitLampGLSL} from './kit-light.js'
 
 const {sin,cos,min,max,PI} = Math
 const limit = (x,r=1)=>max(-r,min(r,x))
@@ -32,7 +33,7 @@ async function geometry(){
 // per-vertex stream identifies the fabric, edge polish, articulated section and
 // short-range occlusion baked by the Blender generator.
 function fieldMaterial(){
-  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.1,roughness:.7})
+  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.1,roughness:1})
   const foe=mat.userData.foe={value:0}
   const hit=mat.userData.hit={value:0}
   const stains=mat.userData.stains={value:Array.from({length:8},()=>new T.Vector4(0,0,0,-1))}
@@ -40,7 +41,10 @@ function fieldMaterial(){
   const breach=mat.userData.breach={value:0}
   const torn=mat.userData.torn={value:new T.Vector4()}
   const phase=mat.userData.phase={value:0}
+  const humidity=mat.userData.humidity={value:0}
+  const blockers=mat.userData.blockers={value:Array.from({length:4},()=>new T.Vector4(0,0,0,0))}
   mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,kitLight,{humidity,blockers})
     shader.uniforms.unitEnemy=foe
     shader.uniforms.hitFlash=hit
     shader.uniforms.scars=stains
@@ -66,7 +70,18 @@ function fieldMaterial(){
       vSurface=vec4(m,mod(_paint.y,2.),zone,_paint.w/255.);
     `)
     shader.fragmentShader=`
-      uniform float hitFlash,blood,dyeLot,breach;
+      ${kitGLSL}
+      ${fabricGLSL}
+      uniform float hitFlash,blood,dyeLot,breach,humidity;
+      uniform vec4 blockers[4];
+      float jointShadow(vec3 p,vec3 n,vec4 occluder){
+        vec3 delta=occluder.xyz-p;
+        float d2=max(dot(delta,delta),.0001);
+        float radius2=occluder.w*occluder.w;
+        float influence=clamp(radius2/d2-.065,0.,1.);
+        float facing=clamp(.39+.88*dot(delta,n)*inversesqrt(d2),0.,1.);
+        return 1.-influence*facing*.81;
+      }
       uniform vec4 torn;
       uniform vec4 scars[8];
       varying vec4 vSurface;
@@ -91,7 +106,7 @@ function fieldMaterial(){
         vec2 uv=vec2(angle,R.y);
         float cloud=dyeNoise(uv*vec2(4.,8.))*.65+dyeNoise(uv*vec2(7.,19.))*.35;
         float grazing=pow(1.-clamp(dot(N,V),0.,1.),2.);
-        float sunset=pow(max(0.,dot(R,normalize(vec3(.79,.08,.54)))),19.);
+        float sunset=pow(max(0.,dot(R,kitSun)),19.);
         vec3 lower=vec3(.039,.011,.006)*(.52+.38*cloud);
         vec3 sky=mix(vec3(.114,.049,.021),vec3(.036,.024,.044),smoothstep(.0,.49,R.y));
         sky*=.29+.98*cloud;
@@ -115,8 +130,8 @@ function fieldMaterial(){
         result+=wall*window*lit*vec3(.493,.145,.019);
         float line=abs(R.y-.176+.059*cos(4.7*angle));
         result*=.48+.52*smoothstep(.0012,.004,line);
-        float glint=pow(max(0.,dot(R,normalize(vec3(.79,.08,.54)))),330.);
-        result+=vec3(.91,.34,.098)*glint;
+        float glint=pow(max(0.,dot(R,kitSun)),330.);
+        result+=kitSunTint*glint*.81;
         result+=vec3(.085,.012,.014)*grazing;
         result+=materialTone*.14;
         result+=vec3(.109,.065,.037)*rain;
@@ -125,14 +140,23 @@ function fieldMaterial(){
     `+shader.fragmentShader
      .replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       float grain=yarnHash(floor(vLocal*1300.));
+       float sizeF=length(fwidth(vLocal));
+       float detail=1.-smoothstep(.00045,.0045,sizeF);
+       float grain=mix(.5,yarnHash(floor(vLocal*1300.)),.24+.76*detail);
        float metal=1.-step(.4,abs(vSurface.x-1.));
        float scratch=step(.994,grain)*metal;
        float edgeWear=metal*vSurface.y*smoothstep(.53,.98,grain);
        vec2 uv=vec2(dot(vLocal,vec3(.82,.32,-.64)),dot(vLocal,vec3(-.14,.91,.46)));
        float wear=dyeNoise(uv*55.);
-       if(vSurface.x>3.5&&vSurface.x<6.5){
-         float fabric=dyeNoise(uv*12.)*.66+dyeNoise(uv*29.)*.26+wear*.08;
+       float textile=step(3.5,vSurface.x)*step(vSurface.x,6.5);
+       float cord=0.;
+       if(textile>.5){
+         // Printed areas span broad colour patches and fibres that pick up
+         // dye differently along the grain of the cloth.
+         float fleck=dyeNoise(uv*97.+wear*1.17);
+         float fabric=dyeNoise(uv*12.)*.55+dyeNoise(uv*29.)*.24+wear*.09+fleck*.12;
+         cord=ripstop(uv,sizeF);
+         diffuseColor.rgb*=.842+.25*fleck+.29*cord;
          vec3 pattern=mix(vec3(.4,.42,.37),vec3(.98,1.,1.),smoothstep(.325,.361,fabric));
          pattern=mix(pattern,vec3(1.33,1.21,1.08),smoothstep(.62,.648,fabric));
          pattern=mix(pattern,vec3(.41,.37,.31),smoothstep(.742,.757,fabric));
@@ -166,10 +190,9 @@ function fieldMaterial(){
            roughnessFactor=mix(roughnessFactor,.33,seep);
          }
        }
-       float sizeF=length(fwidth(vLocal));
        float yarn=(sin(dot(uv,vec2(2510.,132.)))*sin(dot(uv,vec2(72.,2900.))))*(1.-smoothstep(.0005,.003,sizeF));
-       float visibility=.19+.81*vSurface.w;
-       roughnessFactor=mix(.89,.5,metal)+.19*(grain-.5)-scratch*.24;
+       float visibility=.12+.88*pow(max(vSurface.w,.0),1.31);
+       roughnessFactor=min(roughnessFactor,mix(.89,.5,metal)+.19*(grain-.5)-scratch*.24);
        diffuseColor.rgb*=visibility*(.82+.15*grain+.21*wear+.1*yarn);
        diffuseColor.rgb+=vec3(.126,.123,.114)*(scratch+edgeWear);
        roughnessFactor-=.09*edgeWear;
@@ -183,7 +206,7 @@ function fieldMaterial(){
          float nap=sin(knitUV.x*1825.)*cos(knitUV.y*1940.+2.3*diagonal);
          float detailed=1.-smoothstep(.0008,.0032,sizeF);
          float chambray=.78+.49*fray+.33*grain;
-         float denim=.75+.21*herringbone*diagonal+.28*nap*detailed;
+         float denim=.75+.21*herringbone*diagonal*(.3+.7*detail)+.28*nap*detailed;
          diffuseColor.rgb*=chambray*denim;
          diffuseColor.rgb*=mix(1.,.79+.41*smoothstep(.27,.59,dyeNoise(knitUV*78.)),band);
          diffuseColor.rgb*=mix(1.,1.-.41*smoothstep(.79,.98,diagonal),band);
@@ -194,6 +217,13 @@ function fieldMaterial(){
          float dirt=(meshZone>6.5?.7:(meshZone>4.5?.24:.08))*wear;
          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.074,.05,.031),dirt*.68);
        }
+       float upward=smoothstep(.15,.83,dot(normalize(vNormal),viewMatrix[1].xyz));
+       float wet=humidity*visibility*(.48+.52*upward);
+       float dusting=wet*upward*smoothstep(.57,.87,wear+.4*(grain-.5))*max(0.,-kitClimate);
+       wet*=kitClimate<-.5?.32:1.;
+       diffuseColor.rgb*=1.-wet*(.061+.21*max(textile,woven));
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.64,.71),dusting*.42);
+       roughnessFactor=mix(roughnessFactor,.24+.34*max(textile,woven),wet*.71);
        for(int j=0;j<8;j++){
           vec4 wound=scars[j];
           if(abs(wound.w-meshZone)>.1)continue;
@@ -212,7 +242,16 @@ function fieldMaterial(){
      `)
      .replace('#include <metalnessmap_fragment>',`
        #include <metalnessmap_fragment>
-       metalnessFactor=.04+metal*.49;
+       metalnessFactor=(.04+metal*.49)*(1.-dusting);
+     `)
+     .replace('#include <normal_fragment_maps>',`
+       #include <normal_fragment_maps>
+       // The tangent directions come from the projected cloth surface.
+       // No additional normals atlas or UV seam is required.
+       float drape=(.11*wear+.115*cord+.11*yarn+.058*(grain-.5))*max(textile,woven);
+       vec3 surfaceX=normalize(dFdx(vViewPosition)+vec3(1.e-10));
+       vec3 surfaceY=normalize(dFdy(vViewPosition)+vec3(1.e-10));
+       normal=normalize(normal+surfaceX*dFdx(drape)+surfaceY*dFdy(drape));
      `)
      .replace('#include <opaque_fragment>',`
        float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
@@ -221,11 +260,23 @@ function fieldMaterial(){
        outgoingLight+=sky*(fresnel*.42+.058)*mix(.13,1.,metal);
        if(abs(vSurface.x-7.)<.1){
          vec3 N=normalize(lensNormal);
-         float droplets=step(.994,grain);
+         float droplets=humidity*smoothstep(.72,.94,grain);
          outgoingLight=coatedLens(N,normalize(vViewPosition),diffuseColor.rgb,droplets);
        }else if(vSurface.x>7.5){
          outgoingLight=mix(outgoingLight,outgoingLight-reflectedLight.directSpecular-reflectedLight.indirectSpecular,.84);
          outgoingLight+=diffuseColor.rgb*fresnel*.14;
+       }
+       ${unitLampGLSL}
+       vec3 unitN=mat3(transpose(viewMatrix))*normal;
+       vec3 skylight=mix(vec3(.129,.099,.085),vec3(.232,.28,.36),.5+.5*unitN.y);
+       outgoingLight+=fibreRim(diffuseColor.rgb,skylight,fresnel,visibility,wet)*max(textile,woven);
+       if(blockers[0].w>.0){
+         float shade=1.;
+         if(meshZone!=1.)shade*=jointShadow(kitPoint,unitN,blockers[0]);
+         if(meshZone!=2.)shade*=jointShadow(kitPoint,unitN,blockers[1]);
+         if(meshZone!=11.)shade*=jointShadow(kitPoint,unitN,blockers[2]);
+         if(meshZone!=12.)shade*=jointShadow(kitPoint,unitN,blockers[3]);
+         outgoingLight*=max(.34,shade);
        }
        outgoingLight+=vec3(.095,.044,.026)*hitFlash;
        #include <opaque_fragment>
@@ -283,6 +334,11 @@ function crowdRig(r,own){
   material.onBeforeCompile=shader=>{
     shader.uniforms.equipment={value:tier}
     shader.uniforms.unitBones={value:palette}
+    Object.assign(shader.uniforms,kitLight)
+    shader.fragmentShader=kitGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      ${unitLampGLSL}
+      #include <opaque_fragment>
+    `)
     shader.vertexShader='attribute float jointNo,loadTier;uniform vec2 equipment;uniform mat4 unitBones[14];\n'+shader.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
@@ -1443,6 +1499,40 @@ export async function createActors(scene,camera){
     }
     return true
   }
+  // A joint can occlude a different animated mesh. Four spheres cover
+  // the plate carrier, head and forearms on the close rig, without an
+  // extra render pass. Never use these approximations for hit detection.
+  const crown=new V(),overhead=new V()
+  function shadeRig(r,g,enabled,dt){
+    const u=r.mat.userData,blocks=u.blockers.value
+    if(!enabled){
+      if(!kitLight.kitClimate.value)u.humidity.value=0
+      blocks[0].w=0
+      return
+    }
+    const {head,body,limbs:l}=r
+    body.localToWorld(point.set(0,.39,-.025))
+    blocks[0].set(point.x,point.y,point.z,.202)
+    head.localToWorld(crown.set(0,.138,-.054))
+    blocks[1].set(crown.x,crown.y,crown.z,head.visible?.144:0)
+    l.lf.localToWorld(point.set(0,-.153,0))
+    blocks[2].set(point.x,point.y,point.z,l.la.visible?.091:0)
+    l.rf.localToWorld(point.set(0,-.153,0))
+    blocks[3].set(point.x,point.y,point.z,l.ra.visible?.091:0)
+    if(!kitLight.kitClimate.value){
+      u.humidity.value=0
+      return
+    }
+    // Stagger the overhead ray among visible actors. This is purely
+    // visual and is refreshed even after moving between floors.
+    if(r.exposureAt==null||g.elapsed>=r.exposureAt){
+      overhead.copy(crown);overhead.y+=12
+      r.exposed=g.wall?.(crown,overhead,1)?0:1
+      if(r.exposureAt==null)u.humidity.value=.61*r.exposed
+      r.exposureAt=g.elapsed+.21+.016*(r.actor.id%7)
+    }
+    u.humidity.value=damp(u.humidity.value,r.exposed,r.exposed?.73:.21,dt)
+  }
   function update(g,dt,aim=0,quality=false){
     const island=g.mode==='br'
     const life=g.graphics?.corpseLife??45
@@ -1498,6 +1588,9 @@ export async function createActors(scene,camera){
         if(!reset&&r.deathTime!=null&&r.fall>0&&!r.expired&&g.elapsed-r.deathTime<life&&
            (g.mode==='range'||g.mode==='dm'))preserve(r)
         r.team=a.team
+        r.exposureAt=null
+        mat.userData.humidity.value=0
+        mat.userData.blockers.value[0].w=0
         r.physics=null
         r.landingPose=null
         r.fit=null
@@ -1791,6 +1884,7 @@ export async function createActors(scene,camera){
           limbs[name].visible=!a.lost[name]&&!(opened&&r.secondary[name])
         }
         damagePose(g,r,physical,shotBy,opened,gore)
+        shadeRig(r,g,quality&&!lod&&base.visible,dt)
         if(still)r.still={lod,gore,quality}
         continue
       }
@@ -2103,6 +2197,7 @@ export async function createActors(scene,camera){
       shadow.scale.z=1+max(down,1.16*prone)
       pulse(bursts,r.fire,i,dt,0,null,a.ammo)
       damagePose(g,r,physical,shotBy,opened,gore)
+      shadeRig(r,g,quality&&!lod&&base.visible,dt)
       if(physicalFall){
         r.physics=releaseRig(r)
         bursts.visible=false

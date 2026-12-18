@@ -78,11 +78,12 @@ async function run(){
   async function start(mode,connection=null){
     if(loading)return
     loading=true;screen='loading'
-    ui.loading(mode);present()
+    const variant=connection?.config?.variant??(mode==='dm'?opts.dmVariant:opts.variant)
+    ui.loading(mode,variant);present()
     await wait(12)
     try{
       room=connection
-      const game=new Game(mode,room?.config||{variant:opts.variant,difficulty:opts.difficulty})
+      const game=new Game(mode,room?.config||{variant,difficulty:opts.difficulty})
       g=game
       if(mode==='siege'){g.interactive=true;g.choosing=!room}
       g.gore=opts.gore;g.graphics=video();g.zoom=4
@@ -140,7 +141,7 @@ async function run(){
     if(inGame)return input.read(s)
   }
   world.renderer.setSize(first.width,first.height,false)
-  console.info('BREAKWATER 14',first.width,first.height,gl.getParameter(gl.RENDERER))
+  console.info('BREAKWATER 15',first.width,first.height,gl.getParameter(gl.RENDERER))
   while(!closed){
     const s=win.poll()
     if(s.quit){quit();break}

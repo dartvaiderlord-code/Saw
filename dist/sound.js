@@ -648,6 +648,24 @@ function makeBank() {
     fan[i]=airflow*1.45+.49*grille+.092*Math.sin(t*98)+.041*blades
   }
   bank.rackFan=[fan]
+  // Four-second periodic motor and blade harmonics. One positional source
+  // gives the arena a fixed direction even with all players out of view.
+  const turbine=new Float32Array(4*rate)
+  for(let i=0;i<turbine.length;i++){
+    const t=tau*i/turbine.length
+    const load=.91+.09*Math.sin(t)
+    turbine[i]=load*(.14*Math.sin(200*t)+.087*Math.sin(401*t)+
+      .027*Math.sin(1200*t+.5*Math.sin(2*t))+.04*Math.sin(800*t))
+  }
+  bank.turbine=[turbine]
+  for(let i=0;i<4;i++)sample('grate'+i,.42,.29,(mode,grit)=>{
+    grit(.001,220,4600,.026,.29)
+    mode(.002,157+9*i,.073,.27,-16)
+    mode(.021,473+14*i,.095,.135,-6)
+    grit(.052,700,3900,.036,.13)
+    mode(.064,844-17*i,.048,.057)
+  })
+
   sample('tune',.165,.126,(mode,grit,click)=>{
     click(.002,1.41,.24)
     grit(.008,700,6450,.026,.42)
@@ -851,7 +869,7 @@ function sheltered(game,p) {
     p.x>=c.x0 && p.x<=c.x1 && p.z>=c.z0 && p.z<=c.z1)
 }
 const introCues=[[.28,'cloth',.79],[.465,'rifleDraw',.69],[.58,'rifleRun',.5]]
-const roomSources=/^(gun|body|heavy|helmet|metal|concrete|wood|boot|timber|blast|rack|gran|ricochet|dying|pain|effort|pump|portal|snap|panel|hook|buckle|board|latch|crash|cut|fracture|signal|surge|slat|beam|chips|plaster|fastener|rangefind)/
+const roomSources=/^(gun|body|heavy|helmet|metal|concrete|wood|boot|timber|grate|blast|rack|gran|ricochet|dying|pain|effort|pump|portal|snap|panel|hook|buckle|board|latch|crash|cut|fracture|signal|surge|slat|beam|chips|plaster|fastener|rangefind)/
 const compact=globalThis.navigator?.maxTouchPoints>0 || globalThis.navigator?.hardwareConcurrency<4
 const budget=compact?33:51
 const ear=a=>(a.y||0)+(a.eyeHeight??1.6)
@@ -1489,7 +1507,7 @@ export class Sound {
     const a=g.view,br=g.mode==='br',now=this.ctx.currentTime
     for(const src of this.loops.values())src.live=false
     const airborne=a.flight, onboard=airborne==='plane'
-    const wind=onboard ? .19 : covered ? (g.mode==='siege' ? .16 : .45) : a.vehicle ? .63 : 1
+    const wind=g.map.reactor?.055:onboard ? .19 : covered ? (g.mode==='siege' ? .16 : .45) : a.vehicle ? .63 : 1
     if(this.wind && this.wind.level!==wind){
       this.wind.level=wind
       this.wind.fader.setTargetAtTime(wind,now,.095)
@@ -1532,7 +1550,11 @@ export class Sound {
           if(inside && speed>1.5)this.layer('road','windRush',Math.min(.148,speed*.005),.69+speed*.014)
         }
       }
-    }else if(g.mode!=='siege')this.layer('rain','rain',covered ? .13 : .68,1)
+    }else if(g.map.reactor){
+      const d=Math.hypot(a.x,a.z)
+      this.layer('rotor','turbine',.032+.159/(1+.012*d*d),1,{x:0,y:3.6,z:0})
+      this.layer('vent','rackFan',.04+.037*Math.exp(-d*.08),.72)
+    }else if(g.mode!=='siege'||g.variant===2)this.layer('rain','rain',covered ? .13 : .68,1)
     if(g.mode==='siege' && g.phase!=='end'){
       this.surveillance(g,now)
       if(this.rackMap!==g.map){
@@ -1715,13 +1737,14 @@ export class Sound {
       const mix=siege ? (covered ? .39 : .082) : covered ? .33 : br ? .053 : .14
       this.room?.level.setTargetAtTime(mix,this.ctx.currentTime,.16)
     }
-    if(!br && !siege)this.thunder-=dt
-    if(this.thunder<0){
+    const coast=!br&&!g.map.reactor&&(!siege||g.variant===2)
+    if(coast)this.thunder-=dt
+    if(coast&&this.thunder<0){
       this.thunder=23+random()*21
       this.play('thunder',.53+random()*.27,.86+random()*.23)
     }
-    if(!br&&!siege)this.gulls-=dt
-    if(!br&&!siege&&this.gulls<0){
+    if(coast)this.gulls-=dt
+    if(coast&&this.gulls<0){
       this.gulls=29+random()*14
       const angle=random()*tau, pitch=.89+random()*.19
       const bird={x:a.x+6*Math.cos(angle),y:8,z:a.z+6*Math.sin(angle)}
@@ -1851,7 +1874,8 @@ export class Sound {
           const turf=br && !g.map.towns?.some(t=>(t.x-e.x)**2+(t.z-e.z)**2<t.r*t.r)
           const outside=siege&&(e.y>g.map.roof-.12||e.y>=0&&!g.map.inside(e.x,e.z,0,e.y))
           const variant=this.steps++%4
-          const step=outside?'snow'+variant:siege&&e.y>3.55?'timber'+variant:turf?'turf'+variant:'boot'+(variant+(sheltered(g,e)?0:4))
+          const grate=g.map.reactor&&e.y>2.95||siege&&g.variant===2&&e.y>=g.map.roof-.12
+          const step=grate?'grate'+variant:outside&&g.variant!==2?'snow'+variant:siege&&!outside&&e.y>3.55?'timber'+variant:turf?'turf'+variant:'boot'+(variant+(sheltered(g,e)?0:4))
           this.play(step,(turf ? .31 : stance==='crouch' ? .56 : 1)*(own ? .235 : .34),.94+.12*random(),point)
           if(own && stance!=='crouch' && this.ctx.currentTime>=this.nextGear){
             this.nextGear=this.ctx.currentTime+.47

@@ -7,6 +7,7 @@ export function cursor(g,ui){
 }
 export function controls(g,ui,opts){
   const siege=g.mode==='siege',br=g.mode==='br'
+  const bottom=g.map.minY===0?0:-1
   const action=p=>remap(opts,g.mode,p)
   let scope=false,lean=0,previous=null,monitor=false,view=''
   function reset(){
@@ -42,13 +43,13 @@ export function controls(g,ui,opts){
     if(siege){
       if((g.choosing?p==='KeyM':code==='KeyM')&&g.phase!=='end'){
         g.plans=!g.plans
-        g.planFloor=Math.min(3,Math.max(-1,Math.floor(((g.choosing?g.map.site.y:g.reconView()?.y??g.view.y)+.55)/3.6)))
+        g.planFloor=Math.min(3,Math.max(bottom,Math.floor(((g.choosing?g.map.site.y:g.reconView()?.y??g.view.y)+.55)/3.6)))
         reset()
         return
       }
       if(g.plans){
         if(p==='Digit5')g.widePlan=!g.widePlan
-        if(/^Digit[01234]$/.test(p))g.planFloor=+p.slice(-1)-1
+        if(/^Digit[01234]$/.test(p))g.planFloor=Math.max(bottom,+p.slice(-1)-1)
         return
       }
       if(g.choosing){
@@ -119,7 +120,10 @@ export function controls(g,ui,opts){
       press(k,p)
       if(k==='Mouse0')tap=true
     }
-    if(s.wheel&&g.plans)g.planFloor=(g.planFloor+Math.sign(s.wheel)+6)%5-1
+    if(s.wheel&&g.plans){
+      const count=4-bottom
+      g.planFloor=bottom+(g.planFloor-bottom+Math.sign(s.wheel)+count)%count
+    }
     else if(s.wheel&&!cursor(g,ui)){
       if(a.reconId==null&&(scope||down('Mouse2'))&&a.alive&&[2,8].includes(a.weapon))g.zoom=Math.max(3,Math.min(6,g.zoom-Math.sign(s.wheel)))
       else cycle(Math.sign(s.wheel))

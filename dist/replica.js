@@ -54,7 +54,7 @@ function applyCuts(g,panels){
 export function restoreFrame(g,frame,mySeat){
   const side=mySeat>=5?1:0,seat=mySeat%5
   const id=n=>n==null||n<0?n:((n>=5?1:0)^side)*5+(n%5+5-seat)%5
-  const variant=frame.variant===1?1:0
+  const variant=[1,2].includes(frame.variant)?frame.variant:0
   if(frame.round!==g.round||g.variant!==variant){
     g.variant=variant
     g.nextSite=frame.site

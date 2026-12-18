@@ -4,21 +4,21 @@ import net from 'node:net'
 import {networkInterfaces} from 'node:os'
 import {randomInt} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
-import {siteNames} from '../../dist/bastion.js'
+import {sitesFor} from '../../dist/bastion.js'
 import {weapons} from '../../dist/balance.js'
 import {loadouts,primaries,sidearms} from '../../dist/assault.js'
 import {ownerLoop,guestLoop} from '../../dist/replica.js'
 
 const PORT=30514
 const names=['Ведущий','Риф','Эхо','Шторм','Факел','Кобра','Бриз','Кварц','Маяк','Тень']
-const maps=['Белый перевал','Северная галерея']
+const maps=['Белый перевал','Северная галерея','Маяк']
 const entries=['Канатка','Северный склон','Серпантин']
 const choices={kit:[0,1,2],preferredGun:[-1,...primaries],sidearm:sidearms}
 const order=[5,1,6,2,7,3,8,4,9]
 const privateIP=ip=>net.isIPv4(ip)&&/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)
 const inRange=(n,count)=>Number.isInteger(n)&&n>=0&&n<count
 function validConfig(c,i){
-  return c&&inRange(i,10)&&i>0&&inRange(c.variant,2)&&inRange(c.site,siteNames.length)&&
+  return c&&inRange(i,10)&&i>0&&inRange(c.variant,maps.length)&&inRange(c.site,sitesFor(c.variant).length)&&
     inRange(c.spawn,3)&&inRange(c.side,2)&&inRange(c.difficulty-1,5)&&typeof c.difficulty==='number'&&
     Array.isArray(c.roster)&&c.roster.length===10&&c.roster.every(s=>s&&
       typeof s.name==='string'&&s.name.length<=20&&typeof s.human==='boolean'&&
@@ -26,7 +26,7 @@ function validConfig(c,i){
       Object.keys(choices).every(k=>choices[k].includes(s[k])))&&c.roster[i].human&&c.roster[0].human
 }
 function validFrame(m,c){
-  return m.variant===c.variant&&Number.isSafeInteger(m.round)&&m.round>0&&inRange(m.site,siteNames.length)&&
+  return m.variant===c.variant&&Number.isSafeInteger(m.round)&&m.round>0&&inRange(m.site,sitesFor(c.variant).length)&&
     Number.isFinite(m.time)&&Number.isFinite(m.elapsed)&&inRange(m.attack,2)&&
     Array.isArray(m.actors)&&m.actors.length===10&&m.actors.every(a=>Array.isArray(a)&&Array.isArray(a[0])&&a[1]&&a[2])&&
     Array.isArray(m.events)&&m.events.length<=64&&Array.isArray(m.score)&&m.score.length===2&&
@@ -149,7 +149,7 @@ export function network(ui,{start,menu,opts}){
     if(host){
       if(pending.has(p)){
         const i=order.find(n=>!config.roster[n].human)
-        if(room||m.t!=='bw14'||m.pin!==pin||i==null)return p.wire.close()
+        if(room||m.t!=='bw15'||m.pin!==pin||i==null)return p.wire.close()
         pending.delete(p);p.accept();p.seat=i;peers.push(p)
         Object.assign(config.roster[i],{name:'Игрок '+(++serial),human:true,disabled:false,kit:0,preferredGun:-1,sidearm:0})
         sendRoom()
@@ -183,7 +183,7 @@ export function network(ui,{start,menu,opts}){
       const socket=net.createConnection({host:ip,port:PORT,family:4})
       const p=attach(socket,false,receive,lost)
       pending.add(p)
-      socket.once('connect',()=>p.wire.send({t:'bw14',pin}))
+      socket.once('connect',()=>p.wire.send({t:'bw15',pin}))
       return
     }
     const s=server=net.createServer(socket=>{
@@ -194,7 +194,7 @@ export function network(ui,{start,menu,opts}){
     s.listen({host:ip,port:PORT,exclusive:true},()=>{
       if(server!==s)return s.close()
       seat=0;pin=String(randomInt(100000,1000000));serial=1
-      config={variant:opts.variant===1?1:0,side:0,spawn:0,site:randomInt(siteNames.length),
+      config={variant:opts.variant,side:0,spawn:0,site:randomInt(sitesFor(opts.variant).length),
         difficulty:[1,2,3,4,5].includes(opts.difficulty)?opts.difficulty:3,
         roster:names.map((name,i)=>({name,human:i===0,disabled:false,kit:i%5%3,preferredGun:-1,sidearm:0}))}
       page='lobby'
@@ -215,6 +215,7 @@ export function network(ui,{start,menu,opts}){
   function cycle(key,n){
     if(!host)return
     config[key]=key==='difficulty'?config[key]%n+1:(config[key]+1)%n
+    if(key==='variant')config.site%=sitesFor(config.variant).length
     sendRoom()
   }
   function choose(key){
@@ -259,7 +260,7 @@ export function network(ui,{start,menu,opts}){
         button(pin+(field==='pin'?'_':''),535,290,245,70,()=>{field='pin'},field==='pin')
         text('Введите адрес цифрами через точку. Tab переключает поля, Enter подтверждает ввод.',64,410,19,white)
       }
-      text('Играйте в одной доверенной сети. Для входа нужна нативная версия 14.',64,510,18,gray)
+      text('Играйте в одной доверенной сети. Для входа нужна нативная версия 15.',64,510,18,gray)
       button(host?'Создать':'Войти',64,590,350,68,connect,true)
     }else if(page==='wait')text('Подключение…',65,340,26,cyan)
     else if(page==='lobby'){
@@ -275,9 +276,11 @@ export function network(ui,{start,menu,opts}){
         }
       }
       const x=797,w=419
-      button(maps[variant],x,134,w,53,()=>cycle('variant',2),true)
+      const siteNames=sitesFor(variant)
+      const zones=variant===2?['Причал','Волнолом','Стапель']:entries
+      button(maps[variant],x,134,w,53,()=>cycle('variant',maps.length),true)
       button('Цель  ·  '+siteNames[site],x,194,w,53,()=>cycle('site',siteNames.length))
-      button('Вход  ·  '+entries[spawn],x,254,w,53,()=>cycle('spawn',3))
+      button('Вход  ·  '+zones[spawn],x,254,w,53,()=>cycle('spawn',3))
       button('Боты  ·  '+difficulty+' / 5',x,314,w,53,()=>cycle('difficulty',5))
       if(host)button('Сменить стороны',x,374,w,53,()=>cycle('side',2))
       text(host?'Нажмите на бота, чтобы убрать его. Нажмите на друга, чтобы сменить команду.':'Выберите снаряжение и дождитесь старта.',64,525,17,gray)

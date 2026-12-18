@@ -1,0 +1,161 @@
+name: Breakwater 15
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: breakwater-release-main
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix local --no-audit --no-fund
+      - run: node --test tests/*.test.mjs local/portable/shell.test.mjs
+      - name: Bundle and audit offline game
+        run: bash local/release.sh browser out
+      - name: Cross-compile WebView2 x64 and inspect PE resources
+        run: bash local/release.sh webview out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: out/*.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix local --no-audit --no-fund
+      - run: bash local/release.sh native out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native
+          path: out
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  check-windows:
+    runs-on: windows-2025
+    needs: web
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+      - name: Launch packaged EXE and verify WebView2Loader
+        shell: pwsh
+        run: |
+          Expand-Archive -Path Breakwater-15-WebView2-x64.zip -DestinationPath 'Проверка игры'
+          $exe = Resolve-Path 'Проверка игры\Breakwater\Breakwater.exe'
+          $app = Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw "WebView2 self-test failed ($($app.ExitCode))" }
+
+  check-native:
+    runs-on: windows-2025
+    needs: native
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native
+      - name: Render both new maps via Direct3D 11 WARP
+        shell: pwsh
+        env:
+          ANGLE_DEFAULT_PLATFORM: warp
+          MODES: siege,dm
+          HIGH: '1'
+          CAPTURE: '1'
+        run: |
+          Expand-Archive -Path Breakwater-15-Win32-x64.zip -DestinationPath .
+          Copy-Item smoke.cjs Breakwater/runtime
+          Set-Location Breakwater/runtime
+          .\node.exe smoke.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Win32 scene check failed' }
+          Get-Item frame-siege.png,frame-dm.png -ErrorAction Stop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-frames
+          path: Breakwater/runtime/frame-*.png
+          retention-days: 7
+          if-no-files-found: warn
+
+  publish:
+    needs: [web, check-windows, check-native]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')) && github.ref == 'refs/heads/main' && needs.web.result == 'success' && needs.check-windows.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: out
+      - uses: actions/download-artifact@v4
+        if: needs.check-native.result == 'success'
+        with:
+          name: native
+          path: out
+      - name: Publish reviewed packages without rewriting a previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v15.0.0
+        working-directory: out
+        run: |
+          set -euo pipefail
+          test -s Breakwater-15-WebView2-x64.zip
+          test -s Breakwater-15-Browser-LAN.zip
+          for package in *.zip; do unzip -tq "$package"; done
+          sha256sum *.zip > SHA256SUMS.txt
+          cat > notes.md <<'END'
+          В «Осаде» появилась береговая станция **Маяк**. У неё три этажа, крыша, разные пути штурма и 12 целей. Для дезматча доступна новая карта **Реактор**. Обновлены освещение, материалы и эффекты.
+
+          Распакуйте выбранный ZIP в отдельную папку.
+
+          * **WebView2-x64** — запустите Breakwater.exe в Windows 10 или 11 x64. Требуется Microsoft Edge WebView2 Runtime. В комплекте есть резервный Breakwater.html.
+          * **Browser-LAN** — откройте Breakwater.html в браузере с WebGL 2. Для комнаты по короткому коду ведущий запускает LAN.cmd или lan.py с Python 3.9 и выше в частной сети.
+          END
+          if [[ -s Breakwater-15-Win32-x64.zip ]]; then
+            echo '* **Win32-x64** — клиент Direct3D 11 с собственным сетевым режимом. Запустите Breakwater.exe. Для игры по сети все участники используют этот же архив.' >> notes.md
+          fi
+          echo >> notes.md
+          echo 'Сборки Windows без цифровой подписи. Контрольные суммы архивов приведены в SHA256SUMS.txt.' >> notes.md
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' > draft; then
+            if ! grep -qx true draft; then
+              echo "Release $TAG already published, leaving it unchanged."
+              exit 0
+            fi
+            test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+            gh release upload "$TAG" --clobber *.zip SHA256SUMS.txt
+            gh release edit "$TAG" --notes-file notes.md --draft=false --latest
+          else
+            if tagged=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha); then
+              test "$tagged" = "$GITHUB_SHA"
+            fi
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest --title 'Breakwater 15 · Маяк и Реактор' --notes-file notes.md *.zip SHA256SUMS.txt
+          fi
+          gh release view "$TAG" --json url,assets,isDraft

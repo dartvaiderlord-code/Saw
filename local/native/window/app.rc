@@ -5,8 +5,8 @@ LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 #endif
 102 ICON "Breakwater.ico"
 1 VERSIONINFO
-FILEVERSION 14,0,0,0
-PRODUCTVERSION 14,0,0,0
+FILEVERSION 15,0,0,0
+PRODUCTVERSION 15,0,0,0
 FILEOS VOS_NT_WINDOWS32
 #ifdef WINDOW_DLL
 FILETYPE VFT_DLL
@@ -19,7 +19,7 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "Breakwater - Native Windows"
-            VALUE "FileVersion", "14.0.0.0"
+            VALUE "FileVersion", "15.0.0.0"
             VALUE "InternalName", "Breakwater"
 #ifdef WINDOW_DLL
             VALUE "OriginalFilename", "window.node"
@@ -27,7 +27,7 @@ BEGIN
             VALUE "OriginalFilename", "Breakwater.exe"
 #endif
             VALUE "ProductName", "Breakwater"
-            VALUE "ProductVersion", "14.0.0.0"
+            VALUE "ProductVersion", "15.0.0.0"
         END
     END
     BLOCK "VarFileInfo"

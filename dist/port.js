@@ -1,3 +1,4 @@
+import {edgeDistances,finishEdges} from './material-finish.js'
 // The Kasbah. All playable street geometry follows the simulator's footprints.
 // Blender exports the carved doors, shutters, ironwork, crates, clay jars and palms.
 // Static pieces are merged by surface and transform, never drawn as individual props.
@@ -37,10 +38,11 @@ function sheet(w,h=w) {
   const el=document.createElement('canvas');
   el.width=w;el.height=h;return el.getContext('2d');
 }
-function batch(){return {p:[],n:[],c:[],u:[],i:[]}}
+function batch(){return {p:[],n:[],c:[],u:[],i:[],boxes:[]}}
 function put(batch,geo,paint,x,y,z,w=1,h=1,d=1,angle=0) {
   const {position:p,normal:n}=geo.attributes;
   const cos=C(angle),sin=S(angle),start=batch.p.length/3, index=geo.index.array;
+  if(geo===cube)batch.boxes.push(start,w,h,d);
   for(let i=0;i<p.count;i++) {
     const a=p.getX(i)*w,b=p.getY(i)*h,c=p.getZ(i)*d;
     batch.p.push(x+a*cos+c*sin,y+b,z-a*sin+c*cos);
@@ -58,6 +60,8 @@ function finish(group,b,material,cast=true,receive=true) {
     b[key].length=0;
   }
   geo.setIndex(b.i);b.i.length=0;
+  if(material.userData.edgeFinish)edgeDistances(geo,b.boxes);
+  b.boxes.length=0;
   const mesh=new T.Mesh(geo,material);mesh.castShadow=cast;mesh.receiveShadow=receive;
   group.add(mesh);return mesh;
 }
@@ -334,6 +338,7 @@ function surface(kind,maps,baked,detail) {
   const timber=kind==='cedar'||kind==='cedarX';
   const type=timber?'woodgrain':kind==='detail'?'ochre':kind;
   const mat=new T.MeshLambertMaterial({vertexColors:true});
+  mat.userData.edgeFinish=true;
   mat.customProgramCacheKey=()=>kind;
   mat.onBeforeCompile=shader=>{
     const uniforms={tile:maps[type],relief:maps[type+'-n'],stain:maps.grime,blemish:maps.patina,
@@ -512,10 +517,16 @@ function surface(kind,maps,baked,detail) {
       float spec=pow(clamp(dot(normal,halfVector),.0,1.),44.);
       vec3 energy=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.012));
       outgoingLight*=occl;
-      outgoingLight+=cityRefl+citySpec*spec*energy*2.35;
+      outgoingLight+=cityRefl+citySpec*spec*energy*(qualityTier>.5?.34:2.35);
       outgoingLight+=localPower*diffuseColor.rgb*vec3(1.,.394,.114);
       #include <opaque_fragment>
     `);
+    finishEdges(shader,{
+      tier:'qualityTier',radius:timber?'.008':kind==='detail'?'.006':'.019',
+      height:kind==='paving'?'.0038*base.g*(1.-puddle)':'.0012*(grit+base.g)',
+      metal:'0.',roughness:kind==='paving'?'.67-.39*sheen+.09*(wash-.47)':'.75-.27*rain+.19*(wash-.51)',
+      sun:'vec3(.919,.462,.397)',wear:timber?'.36*wash':'.47*grit'
+    });
   };
   return mat;
 }
@@ -1965,3 +1976,6 @@ export async function createPort(scene,map,quality=true) {
     }
   };
 }
+
+// Shared lamp baking and wet-ground pass for the reactor hall.
+export {lightField,reflectionPass}

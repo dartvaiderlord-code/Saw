@@ -1,4 +1,4 @@
-BREAKWATER   /   14                       WINDOWS x64   /   PORTABLE
+BREAKWATER   /   15                       WINDOWS x64   /   PORTABLE
 
 Распакуйте архив целиком в новую папку и откройте Breakwater.exe.
 Оставьте рядом с ним все библиотеки и каталоги. Запуск из окна

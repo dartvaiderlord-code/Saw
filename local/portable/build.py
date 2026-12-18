@@ -14,7 +14,7 @@ FILE = f'electron-v{ENGINE}-win32-x64.zip'
 URL = f'https://github.com/electron/electron/releases/download/v{ENGINE}/{FILE}'
 # Official electron npm package, checksums.json, entry for Windows x64.
 DIGEST = '79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178'
-NAME = 'Breakwater-14-Windows-Portable'
+NAME = 'Breakwater-15-Windows-Portable'
 
 
 def sha(path):

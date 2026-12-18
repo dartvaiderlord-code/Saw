@@ -141,7 +141,7 @@ export class Hud{
     const action=g.attack===0?'Установите заряд':'Защитите точку'
     const scope=world.aim>.75&&a.alive&&(a.weapon===2||a.weapon===8||a.weapon===3)
     const lead=this.dm?g.ranking()[0]:null
-    if(!this.siege||world.aim>=.7||end)html('instructions',scope?'<b>'+(a.weapon===3?3:g.zoom||4)+'×</b>'+([2,8].includes(a.weapon)&&!touch&&g.graphics?.showHints!==false?' &nbsp; Колесо · кратность':''):this.dm?(g.elapsed<5?'Порт-Азур &nbsp; / &nbsp; Каждый за себя':lead.id===0?'Вы лидируете':lead.name+' &nbsp;·&nbsp; '+lead.kills):this.range?'':end?'':(buy?'Раунд '+g.round+' &nbsp; / &nbsp; ':'')+(plant?(g.attack===0?'Прикройте заряд':'Обезвредьте заряд'):action)+' <b>А</b>')
+    if(!this.siege||world.aim>=.7||end)html('instructions',scope?'<b>'+(a.weapon===3?3:g.zoom||4)+'×</b>'+([2,8].includes(a.weapon)&&!touch&&g.graphics?.showHints!==false?' &nbsp; Колесо · кратность':''):this.dm?(g.elapsed<5?g.map.title+' &nbsp; / &nbsp; Каждый за себя':lead.id===0?'Вы лидируете':lead.name+' &nbsp;·&nbsp; '+lead.kills):this.range?'':end?'':(buy?'Раунд '+g.round+' &nbsp; / &nbsp; ':'')+(plant?(g.attack===0?'Прикройте заряд':'Обезвредьте заряд'):action)+' <b>А</b>')
     $('choice').className=buy?'shopping':dead?'respawning':''
     let slots=''
     if(showSlots){

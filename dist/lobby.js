@@ -1,19 +1,19 @@
 import {enterLAN} from './lan.js'
 import {link} from './transport.js'
 import {ownerLoop,guestLoop} from './replica.js'
-import {siteNames as sites} from './bastion.js'
+import {sitesFor} from './bastion.js'
 import {weapons} from './balance.js'
 import {loadouts,primaries,sidearms} from './assault.js'
 
 const order=[5,1,6,2,7,3,8,4,9]
 const callsigns=['Ведущий','Риф','Эхо','Шторм','Факел','Кобра','Бриз','Кварц','Маяк','Тень']
-const spawns=['Канатка','Северный склон','Серпантин']
+const alpine=['Канатка','Северный склон','Серпантин']
 const allowed={preferredGun:[-1,...primaries],sidearm:sidearms}
 const ordinal=i=>String(i+1).padStart(2,'0')
 const withGun=s=>s&&allowed.preferredGun.includes(s.preferredGun)&&sidearms.includes(s.sidearm)
 const index=(n,max=3)=>Number.isInteger(n)&&n>=0&&n<max
 function valid(cfg,seat){
-  return cfg&&index(seat,10)&&seat!==0&&index(cfg.variant,2)&&index(cfg.side,2)&&index(cfg.site,sites.length)&&index(cfg.spawn)&&
+  return cfg&&index(seat,10)&&seat!==0&&index(cfg.variant,3)&&index(cfg.side,2)&&index(cfg.site,sitesFor(cfg.variant).length)&&index(cfg.spawn)&&
     index(cfg.difficulty,6)&&Array.isArray(cfg.roster)&&cfg.roster.length===10&&
     cfg.roster.every(s=>withGun(s)&&index(s.kit)&&typeof s.name==='string'&&s.name.length<=20)&&cfg.roster[seat].human
 }
@@ -40,7 +40,7 @@ export function makeLobby(start,opts,quit,window=globalThis.window){
   }
   let peers=[],pending,active,room,config,seat,hosting,serial
   const selectOptions=(ids,title)=>ids.map(id=>'<option value="'+id+'">'+title(id)+'</option>').join('')
-  $('netSite').innerHTML=selectOptions(sites.map((_,i)=>i),i=>ordinal(i)+' · '+sites[i])
+  let listedMap=-1
   for(const field of ['preferredGun','sidearm']){
     const control=$(field)
     control.innerHTML=selectOptions(allowed[field],i=>i<0?'По комплекту':weapons[i].name)
@@ -53,11 +53,15 @@ export function makeLobby(start,opts,quit,window=globalThis.window){
   }
   $('netVariant').onchange=()=>{
     const variant=Number($('netVariant').value)
-    if(hosting&&config&&index(variant,2)){config.variant=variant;render()}
+    if(hosting&&config&&index(variant,3)){
+      config.variant=variant
+      if(config.site>=sitesFor(variant).length)config.site=0
+      render()
+    }
   }
   $('netSite').onchange=()=>{
     const i=Number($('netSite').value)
-    if(hosting&&index(i,sites.length)){config.site=i;render()}
+    if(hosting&&index(i,sitesFor(config.variant).length)){config.site=i;render()}
   }
   const tip=t=>{$('netTip').textContent=t}
   function cancel(){
@@ -86,7 +90,7 @@ export function makeLobby(start,opts,quit,window=globalThis.window){
     hosting=host
     serial=1
     seat=host?0:null
-    config=host?{variant:opts.variant===1?1:0,side:0,site:Math.floor(Math.random()*sites.length),spawn:0,difficulty:opts.difficulty,
+    config=host?{variant:index(opts.variant)?opts.variant:0,side:0,site:Math.floor(Math.random()*sitesFor(opts.variant).length),spawn:0,difficulty:opts.difficulty,
       roster:callsigns.map((name,i)=>({name,human:i===0,disabled:false,kit:i%5%3,preferredGun:-1,sidearm:0}))}:null
     cancel()
     $('netHost').setAttribute('aria-pressed',host)
@@ -110,7 +114,13 @@ export function makeLobby(start,opts,quit,window=globalThis.window){
     $('netVariant').value=config?.variant??opts.variant??0
     $('netVariant').disabled=!config||!hosting
     if(!config)return
-    const {roster,side,spawn,site,difficulty}=config
+    const {roster,side,spawn,site,difficulty,variant}=config
+    const sites=sitesFor(variant)
+    const spawns=variant===2?['Причал','Волнолом','Стапель']:alpine
+    if(listedMap!==variant){
+      listedMap=variant
+      $('netSite').innerHTML=selectOptions(sites.map((_,i)=>i),i=>ordinal(i)+' · '+sites[i])
+    }
     $('netTeams').innerHTML=[0,1].map(team=>{
       const guard=team!==side
       return '<section><h3 class="'+(guard?'def':'')+'">'+(guard?'Оборона':'Штурм')+'<span>'+roster.slice(5*team,5*team+5).filter(s=>!s.disabled).length+' / 5</span></h3>'+

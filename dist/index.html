@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#04151d">
 <title>BREAKWATER — Осада</title>
-<meta name="description" content="Осада 5 на 5 на карте «Белый перевал», королевская битва на 64 участника, тактический бой 3 на 3, дезматч и полигон прямо в браузере.">
-<link rel="icon" href="mark.svg"><link rel="preload" href="assets/white-pass.webp" as="image">
+<meta name="description" content="Осада 5 на 5 на трёх картах, королевская битва на 64 участника, тактический бой 3 на 3, дезматч и полигон прямо в браузере.">
+<link rel="icon" href="mark.svg"><link rel="preload" href="assets/lighthouse.webp" as="image">
 <link rel="preload" href="assets/brand.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="royale.css">
@@ -46,13 +46,18 @@
     <div class="tagline"><i class="bars"></i> Тактический FPS <span></span> <em id="mission">Белый перевал</em></div>
     <nav>
       <div class="mapSwitch" role="group" aria-label="Карта осады">
-        <button data-map="0" aria-pressed="true">Белый перевал</button>
+        <button data-map="0" aria-pressed="false">Белый перевал</button>
         <button data-map="1" aria-pressed="false" title="Большие открытые залы">Северная галерея</button>
+        <button data-map="2" aria-pressed="true" title="Береговая станция · 12 целей">Маяк</button>
       </div>
       <button id="siege" class="action primary"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6c0 4 5 8 9 10 4-2 9-6 9-10V6Z"/><path d="m8 14 4-4 4 4m-8-4 4-4 4 4"/></svg>Осада<small>5 на 5</small></button>
       <button id="netplay" class="action"><svg viewBox="0 0 24 24"><circle cx="8" cy="7" r="3.5"/><path d="M1.5 20v-2a6.5 5 0 0 1 13 0v2M15 4a3.5 3.5 0 0 1 0 7m3 2a6 5 0 0 1 4.5 5v2"/></svg>Сетевая осада<small>Друзья</small></button>
       <button id="br" class="action"><svg><use href="#drop"/></svg>Королевская битва<small>64</small></button>
-      <button id="match" class="action"><svg><use href="#play"/></svg>Играть<small>3 на 3</small></button>
+      <button id="match" class="action"><svg><use href="#play"/></svg>Касба<small>3 на 3</small></button>
+      <div class="mapSwitch dmSwitch" role="group" aria-label="Карта дезматча">
+        <button data-dm="0" aria-pressed="false">Порт-Азур</button>
+        <button data-dm="1" aria-pressed="true" title="Машинный зал · мосты и порталы">Реактор</button>
+      </div>
       <button id="dm" class="action"><svg><use href="#duel"/></svg>Дезматч<small>15 мин</small></button>
       <button id="range" class="action"><svg><use href="#target"/></svg>Полигон</button>
       <button class="action" data-dialog="options"><svg><use href="#settings"/></svg>Настройки</button>
@@ -64,7 +69,7 @@
 </main>
 <section id="network" role="dialog" aria-label="Сетевая осада" hidden>
   <div class="roomBox">
-    <header><div><div class="netKicker"><i class="bars"></i><select id="netVariant" aria-label="Карта осады"><option value="0">Белый перевал</option><option value="1">Северная галерея</option></select> &nbsp; / &nbsp; До 10 игроков</div><h2>Сетевая осада</h2></div>
+    <header><div><div class="netKicker"><i class="bars"></i><select id="netVariant" aria-label="Карта осады"><option value="0">Белый перевал</option><option value="1">Северная галерея</option><option value="2">Маяк</option></select> &nbsp; / &nbsp; До 10 игроков</div><h2>Сетевая осада</h2></div>
       <button id="netClose" class="square" aria-label="Закрыть"><svg><use href="#close"/></svg></button></header>
     <div class="roomGrid">
       <div id="netBoard">
@@ -73,7 +78,7 @@
         <h3>Ваш комплект <span>Атака / Защита</span></h3><div id="netKit"></div>
         <div id="netGuns"><label>Основное<select id="preferredGun"></select></label><label>Запасное<select id="sidearm"></select></label></div>
       </div>
-      <div id="netIdle" hidden><strong>Белый перевал</strong><small>Альпы &nbsp; / &nbsp; Осада</small></div>
+      <div id="netIdle" hidden><strong>Ожидание ведущего</strong><small>Сетевая осада</small></div>
       <aside>
         <div class="netTabs"><button id="netHost">Создать комнату</button><button id="netJoin">Подключиться</button></div>
         <h3 id="netTitle"></h3><p id="netInstructions"></p>
@@ -195,7 +200,7 @@
       <p>На военных объектах ищите броню и винтовки, в сёлах — дробовики и P90. Нажмите E для быстрого подбора. В рюкзаке можно выбрать отдельный предмет, сменить оружие и выбросить лишнее.</p>
       <p><b>Касба · 3 на 3</b> · В атаке установите заряд на точке <b>А</b> и защищайте его до взрыва. В защите удержите точку или обезвредьте заряд. Роли меняются каждый раунд.</p>
       <p><b>Дробовики</b> · Помповый дробовик заряжается по одному патрону. Нажмите огонь, чтобы прервать зарядку и выстрелить. Двустволка «Дуплет» даёт два мощных выстрела с широким разбросом на короткой дистанции.</p>
-      <p><b>Дезматч</b> · Вы и 15 ботов на улицах Порт-Азура. За 15 минут наберите больше всех устранений. При равном счёте выигрывает тот, кто меньше погибал. Доступны все 11 видов оружия. Клавиши 9 и 0 выбирают Kar98k и РПГ-7, «−» выбирает двустволку «Дуплет». Оружие можно сменить и до возрождения.</p>
+      <p><b>Дезматч</b> · Вы и 15 ботов на улицах Порт-Азура или в машинном зале «Реактора». За 15 минут наберите больше всех устранений. При равном счёте выигрывает тот, кто меньше погибал. Доступны все 11 видов оружия. Клавиши 9 и 0 выбирают Kar98k и РПГ-7, «−» выбирает двустволку «Дуплет». Оружие можно сменить и до возрождения.</p>
       <p>Зелёный крест даёт 35 HP, золотые полоски пополняют запас патронов, а голубые кольца обозначают парные порталы. Припасы появляются каждые 18 секунд после подбора.</p>
       <div class="keyrows"><div><span>Движение</span><kbd>W A S D</kbd></div><div><span>Бег / тихий шаг</span><kbd>Shift / Alt</kbd></div><div><span>Прыжок / паркур</span><kbd>Пробел</kbd></div><div><span>Покинуть самолёт / парашют</span><kbd>Пробел</kbd></div><div><span>Подобрать / сесть / выйти</span><kbd>E</kbd></div><div><span>Рюкзак / карта</span><kbd>Tab / M</kbd></div><div><span>Аптечка</span><kbd>H</kbd></div><div><span>Руль и педали</span><kbd>W A S D</kbd></div><div><span>Огонь / прицел</span><kbd>ЛКМ / ПКМ</kbd></div><div><span>Перезарядка</span><kbd>R</kbd></div><div><span>Проверка магазина</span><kbd>C</kbd></div><div><span>Осмотр оружия</span><kbd>F</kbd></div><div><span>Выбор оружия</span><kbd>1 – 0 / −</kbd></div><div><span>Смена оружия вне «Осады»</span><kbd>Q / колесо</kbd></div><div><span>«Гранит» и Kar98k · 3–6×</span><kbd>ПКМ + колесо</kbd></div><div><span>Заряд в Касбе</span><kbd>Зажать E</kbd></div><div><span>Сброс мишеней</span><kbd>T</kbd></div><div><span>Результаты матча</span><kbd>Tab</kbd></div><div><span>Пауза</span><kbd>Esc</kbd></div></div>
       <p class="touch-option">На телефоне двигайтесь левым стиком и поворачивайте камеру свайпом справа. Для установки или обезвреживания удерживайте кнопку с ладонью.</p>

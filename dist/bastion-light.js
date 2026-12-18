@@ -32,22 +32,39 @@ export function radiance(map,lights){
     field.set(tmp)
   }
   for(let k=0;k<n;k++)pixels[k*4+3]=255-Math.min(151,field[k]*.932)
+  // Test two positions along the light path in the filtered occupancy
+  // grid. Only permanent occluders contribute. A destroyed panel must never
+  // leave a baked black silhouette. Use float stepping in texel space so
+  // adjacent probes walk through the same filter as distance increases.
   for(const [x,y,z,flux,r,c] of lights){
     const color=c||((x< -13.2||x>3&&z<0&&x<9.5&&y<3.5)?[.52,.864,1.15]:[1.,.693,.417])
     const level=Math.floor(y/3.6)*3.6
     const x0=ix(x-r),x1=ix(x+r),y0=iy(Math.max(y-r,level)),y1=iy(Math.min(y+r,level+3.6)),z0=iz(z-r),z1=iz(z+r)
     const r2=r*r
+    const lightX=(x+40)*xScale,lightY=(y+4)*4,lightZ=(z+32)*zScale
+    const indoor=lightX>=0&&lightX<sx&&lightY>=0&&lightY<sy&&lightZ>=0&&lightZ<sz
     for(let k=z0;k<z1;k++){
       const Z=(k+.5)/zScale-32-z
+      const za=Math.floor(k+.5-Z*zScale*.34)*sy
+      const zb=Math.floor(k+.5-Z*zScale*.65)*sy
       for(let j=y0;j<y1;j++){
         const Y=(j+.5)*.25-4-y,F=Y*Y+Z*Z
         if(F>r2)continue
         const q=(k*sy+j)*sx
+        const qa=(za+Math.floor(j+.5-Y*4*.34))*sx
+        const qb=(zb+Math.floor(j+.5-Y*4*.65))*sx
         for(let i=x0;i<x1;i++){
           const X=(i+.5)/xScale-40-x,d2=F+X*X
           if(d2>=r2)continue
           const slot=(q+i)*4,f=1.-d2/r2
-          const value=flux*f*f/(.264+d2)*18600
+          let transmittance=1
+          if(indoor&&d2>.61){
+            const a=field[qa+Math.floor(i+.5-X*xScale*.34)]
+            const b=field[qb+Math.floor(i+.5-X*xScale*.65)]
+            const coverage=Math.min(1,(a+b)*.0058)
+            transmittance-=.78*coverage*(2-coverage)
+          }
+          const value=flux*f*f/(.264+d2)*18600*transmittance
           for(let ch=0;ch<3;ch++){
             const b=pixels[slot+ch]
             pixels[slot+ch]=Math.min(255,Math.sqrt(b*b+value*color[ch]))
@@ -95,14 +112,29 @@ export const lightingGLSL=`
         vec4 offsetProbe=texture(lampGrid,coords+vN*3.);
         vec3 fall=max(vec3(.0),offsetProbe.rgb-probe.rgb);
         localLight+=fall*.513*valid;
-        vec3 sampleRay=texture(lampGrid,coords+vN+worldR*vec3(.022,.081,.027)).rgb;
-        reflected=sampleRay*sampleRay*valid;
-        ambientOcclusion*=mix(1.,min(1.,.63+offsetProbe.a*.39),valid);
-      }else outgoingLight*=1.-.53*indoors;
+        vec3 probeStep=vec3(1./80.,1./16.,1./64.);
+        vec3 rayStep=worldR*probeStep;
+        vec4 sampleRay=texture(lampGrid,coords+vN+rayStep*1.38);
+        reflected=sampleRay.rgb*sampleRay.rgb*valid;
+        if(spec>.105&&interior){
+          // Trace a second reflection lobe to the ceiling. Clamp its
+          // travel at each slab, preventing spill from an upstairs light.
+          float dist=worldR.y>0.?(3.12-fh)/max(worldR.y,.01):fh/max(-worldR.y,.01);
+          vec3 farPos=coords+vN+rayStep*clamp(dist,1.42,5.25);
+          vec4 glossy=texture(lampGrid,farPos);
+          reflected+=glossy.rgb*glossy.rgb*sampleRay.a*valid*(.88+.67*spec);
+        }
+        ambientOcclusion*=mix(1.,min(1.,.46+offsetProbe.a*.57),valid);
+        // Keep sun patches on indoor floors, but replace the uniform
+        // outdoor sky fill with the actual light of nearby fixtures.
+        vec3 bounce=vec3(.97,.841,.709)*smoothstep(.0,.95,-N.y)+
+                    vec3(.589,.793,1.)*max(.0,N.y);
+        outgoingLight-=reflectedLight.indirectDiffuse*indoors*(vec3(.67)-.17*bounce);
+      }else outgoingLight*=1.-.61*indoors;
       outgoingLight*=tint*ambientOcclusion;
-      outgoingLight+=diffuseColor.rgb*(localLight*1.996+indoors*.108)*ambientOcclusion;
-      outgoingLight+=spec*(.095+fresnel)*(.58+1.32*bump)*(
-        reflected*.794+vec3(1.,.749,.423)*sheen*(1.-indoors)+
+      outgoingLight+=diffuseColor.rgb*(localLight*2.44+indoors*vec3(.106,.123,.143))*ambientOcclusion;
+      outgoingLight+=spec*(.142+fresnel)*(.67+1.13*bump)*(
+        reflected*.952+vec3(1.,.749,.423)*sheen*(1.-indoors)+
         vec3(.147,.267,.35)*max(0.,worldR.y)*(1.-indoors));
       if(K>12.5&&K<13.5){
         float x=st.x*4.96;

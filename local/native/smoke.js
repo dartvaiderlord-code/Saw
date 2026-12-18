@@ -1,5 +1,5 @@
 import {platform,renderSurface,overlay,size} from './platform.js'
-import {keyName} from '../../dist/bindings.js'
+import {interfaceLayer,preferences} from './menu.js'
 import {drawHud} from './hud.js'
 import {World} from '../../dist/world.js'
 import {graphics} from '../../dist/preferences.js'
@@ -31,11 +31,10 @@ async function run(){
   world.native=true
   const layer=overlay(world.renderer)
   world.renderer.setSize(960,540)
-  layer.c.fillStyle='#1166ff'
-  layer.c.fillRect(0,0,1280,720)
-  layer.c.fillStyle='#ffffff'
-  layer.c.font='80px Cond'
-  layer.c.fillText('Белый перевал',40,120)
+  let current='siege'
+  const ui=await interfaceLayer(layer.c,preferences(),{mode:()=>current})
+  ui.begin(win.poll())
+  ui.home()
   layer.draw()
   capture(gl,'ui')
   gl.swap()
@@ -46,9 +45,11 @@ async function run(){
   const high=process.env.HIGH==='1'
   const frames=Math.max(3,Number(process.env.FRAMES)||3)
   const dt=1/30
-  const ui={key:keyName}
   for(const mode of (process.env.MODES||'range,siege').split(',')){
-    const g=new Game(mode,{variant:1,difficulty:3})
+    current=mode
+    const variant=mode==='siege'?2:mode==='dm'?1:0
+    const g=new Game(mode,{variant,difficulty:3})
+    if(variant&&g.variant!==variant)throw Error('Incorrect map variant '+g.variant+' for '+mode)
     g.graphics={...graphics({quality:high}),adaptive:false}
     g.gore=true
     g.zoom=4

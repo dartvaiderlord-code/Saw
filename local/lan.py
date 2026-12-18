@@ -205,10 +205,10 @@ def addresses():
 async def serve(port, auto):
     global PAGE
     raw = Path(__file__).with_name('Breakwater.html').read_bytes()
-    PAGE = raw.replace(b'<head>', b'<head><meta name="breakwater-lan" content="14">', 1)
+    PAGE = raw.replace(b'<head>', b'<head><meta name="breakwater-lan" content="15">', 1)
     server = await asyncio.start_server(handle, '0.0.0.0', port, limit=16384)
     addr = f'http://127.0.0.1:{port}/'
-    print('BREAKWATER 14  /  LAN\nHost:', addr)
+    print('BREAKWATER 15  /  LAN\nHost:', addr)
     for ip in addresses():
         print('Friends: http://%s:%d/' % (ip, port))
     print('Keep this window open. Press Ctrl+C to stop.', flush=True)

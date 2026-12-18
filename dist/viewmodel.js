@@ -2,7 +2,7 @@ import {eye as shotOrigin} from './lean.js'
 // First-person rig. Local distances are metres, times in seconds.
 import * as T from './lib/three.module.min.js'
 import {hingeBarrels,serviceGrip,cartridgePose} from './duplet.js'
-import {gunMaterial} from './arsenal.js'
+import {gunMaterial,setGripShadows} from './arsenal.js'
 import {optics} from './optics.js'
 import {Carry,corner} from './carry-motion.js'
 import {installationTool} from './device-tools.js'
@@ -36,6 +36,27 @@ const tuning=[
   {hip:[.165,.184,.444],sight:.089,eye:.361,draw:.239,kick:.268,travel:.09,settle:16}
 ]
 
+// The three moving pointers are part of the one-piece glove mesh. Tag
+// their vertices once using the dimensions and colours from art/arsenal.py.
+// Never touch the stencil UVs or the clock markings under the hands.
+const dialHeights=[0,0,.009,.0097,.0105]
+const dialOrigin=new V(-.10167634,-.05018934,.18139657)
+const dialNormal=new V(-.03050162,.87364692,.48560448).normalize()
+function identifyHands(geometry){
+  if(!geometry||geometry.userData.dial)return
+  const p=new V(),{position,color,_paint}=geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const red=Math.round(color.getX(i)*255)
+    const hand=red===204?2:red===192?3:red===213?4:0
+    if(!hand||_paint.getX(i)===7)continue
+    p.fromBufferAttribute(position,i).sub(dialOrigin)
+    if(p.lengthSq()>.024*.024)continue
+    const h=p.dot(dialNormal)
+    if(Math.abs(h-dialHeights[hand])<.00044)_paint.setY(i,hand)
+  }
+  geometry.userData.dial=true
+}
+
 // Skin the sleeve independently of the grip. During mag changes and bolt throws
 // the palm follows its contact point while the elbow stays beside the torso.
 function arm(side,own){
@@ -43,13 +64,25 @@ function arm(side,own){
   const wrist=new V(side*.062,-.064,.079)
   const axis=new V(), bend=new T.Matrix3(), elbow=new V()
   const original=mat.onBeforeCompile
-  mat.customProgramCacheKey=()=> 'bw-hand-v4'
+  const dial=new V()
+  mat.customProgramCacheKey=()=> 'bw-hand-v5'
   mat.onBeforeCompile=(shader,renderer)=>{
     original.call(mat,shader,renderer)
     Object.assign(shader.uniforms,{wrist:{value:wrist},axis:{value:axis},bend:{value:bend},elbow:{value:elbow}})
-    shader.vertexShader='uniform vec3 wrist,axis,elbow; uniform mat3 bend;\n'+shader.vertexShader
+    Object.assign(shader.uniforms,{dial:{value:dial},dialNormal:{value:dialNormal},dialOrigin:{value:dialOrigin}})
+    shader.vertexShader=`
+      uniform vec3 wrist,axis,elbow,dial,dialNormal,dialOrigin;
+      uniform mat3 bend;
+      vec3 spinPointer(vec3 v,float angle){
+        float c=cos(angle),s=sin(angle);
+        return c*v+s*cross(dialNormal,v)+(1.-c)*dot(dialNormal,v)*dialNormal;
+      }
+    `+shader.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
+        bool pointer=wrist.x<0.&&_paint.x!=7.&&_paint.y>=2.;
+        float spin=pointer?(_paint.y==2.?dial.x:(_paint.y==3.?dial.y:dial.z)):0.;
+        if(pointer)objectNormal=spinPointer(objectNormal,spin);
         float sleeve=smoothstep(-.018,.031,dot(position-wrist,axis));
         objectNormal=normalize(mix(objectNormal,bend*objectNormal,sleeve));
       `)
@@ -62,7 +95,8 @@ function arm(side,own){
           fingertip*=(1.-smoothstep(-.046,.003,position.z));
           transformed.z+=fingertip*(.029-.085*position.y);
         }
-        transformed=mix(transformed,wrist+bend*(position-wrist),sleeve);
+        if(pointer)transformed=dialOrigin+spinPointer(transformed-dialOrigin,spin);
+        transformed=mix(transformed,wrist+bend*(transformed-wrist),sleeve);
         // Keep the glove and watch rigid, then route the loose fabric
         // towards the elbow even when reaching beyond the ready pose.
         float clothReach=smoothstep(.15,.43,dot(position-wrist,axis));
@@ -88,7 +122,7 @@ function arm(side,own){
     elbow.addScaledVector(aim,.04).addScaledVector(offset.copy(axis).applyQuaternion(delta),-.421)
     elbow.clampLength(0,.82)
   }
-  return {mat,pose}
+  return {mat,pose,dial}
 }
 
 // Small shared tools for the observation and barricade poses. Bake trim
@@ -199,6 +233,8 @@ export function createViewmodel({camera,weaponScene,weaponCamera,own,models,flar
   const gun=piece('Gun1'), slide=piece('Slide'), bolt=piece('Bolt')
   const mag=piece('Magazine'), sidearmMag=piece('PistolMag')
   const topRounds=[piece('TopRound0',sidearmMag),piece('TopRound1',mag),piece('TopRound2',mag)]
+  identifyHands(models.Left)
+  identifyHands(models.Brace)
   const strong=arm(1,own), support=arm(-1,own)
   const right=piece('Right',vm,strong.mat), left=piece('Left',vm,support.mat)
   const trigger=piece('TriggerFinger',right), fingers=piece('SupportFingers',left)
@@ -1111,6 +1147,11 @@ export function createViewmodel({camera,weaponScene,weaponCamera,own,models,flar
         hinge(fingers,fingerPivot)
       }
     }
+    // Sub-second sweep follows simulation time, so pausing also stops the
+    // mechanical watch. All clients start with the dial at 10:10.
+    const clock=((g.elapsed||0)+36600)%43200
+    support.dial.set(1.3-clock*(PI/21600),-.51-clock%3600*(PI/1800),-1.85-clock%60*(PI/30))
+    setGripShadows(vm,left,right,reachByModel[i])
     strong.pose(vm,right,false,0)
     support.pose(vm,left,!pistol&&!tucked.visible||palmOpen,offscreen)
     pulse(burst,r.fire,i,dt,ads,camera,a.ammo)

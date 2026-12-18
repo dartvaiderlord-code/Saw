@@ -3,6 +3,7 @@ import {eye,lean,tickLean} from './lean.js'
 import {toggleRecon,cycleRecon,controlRecon,jumpRecon,lookRecon,reconView,tickRecon,destroyRecon} from './recon.js'
 import {startAssault,kit,setArsenal,setPose,rappel,climb,gravity,walk} from './assault.js'
 import {tickDevices,destroyDevice,activate,cancelInstall} from './devices.js'
+import {reactor} from './reactor.js'
 import { arena, range, downtown } from './layout.js'
 import { BALANCE as B, weapons, matchGuns } from './balance.js'
 import {island} from './island.js'
@@ -124,7 +125,7 @@ function equip(a,index) {
 
 export class Game {
   constructor(mode='match',options={}) {
-    this.variant=mode==='siege'&&options.variant===1?1:0
+    this.variant=mode==='siege'&&[1,2].includes(options.variant)?options.variant:mode==='dm'&&options.variant===1?1:0
     this.difficulty=options.difficulty||3
     this.roster=options.roster
     this.multiplayer=!!this.roster
@@ -135,7 +136,7 @@ export class Game {
     this.spawnZone=options.spawn||0
     this.remoteInputs=new Map()
     this.mode=mode
-    this.map=mode==='br' ? island : mode==='range' ? range : mode==='dm' ? downtown : arena
+    this.map=mode==='br' ? island : mode==='range' ? range : mode==='dm' ? (this.variant?reactor:downtown) : arena
     this.rects=this.map.blocks.map(b=>({
       x0:b.x-b.w*.5, x1:b.x+b.w*.5, z0:b.z-b.d*.5, z1:b.z+b.d*.5,
       h:b.h, low:b.low??0, kind:b.kind, mat:b.mat
@@ -143,7 +144,7 @@ export class Game {
     // Keep overhead cover out of navigation and foot collisions.
     this.ceilings=this.map.archways.map(b=>({
       x0:b.x-b.w*.5, x1:b.x+b.w*.5, z0:b.z-b.d*.5, z1:b.z+b.d*.5,
-      low:4.7, h:b.h, mat:'concrete'
+      low:b.low??4.7, h:b.h, mat:b.mat??'concrete'
     }))
     this.surfaces=this.rects.concat(this.ceilings)
     this.spatial=new Spatial(this.map,this.surfaces)

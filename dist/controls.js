@@ -73,12 +73,12 @@ export class Controls{
         const a=g.player
         if(code==='KeyM'&&g.phase!=='end'){
           g.plans=!g.plans;keys.clear();this.tap=false
-          g.planFloor=Math.min(3,Math.max(-1,Math.floor(((g.choosing?g.map.site.y:g.reconView()?.y??g.view.y)+.55)/3.6)))
+          g.planFloor=Math.min(3,Math.max(g.map.minY===0?0:-1,Math.floor(((g.choosing?g.map.site.y:g.reconView()?.y??g.view.y)+.55)/3.6)))
           return
         }
         if(g.plans){
           if(code==='Digit5')g.widePlan=!g.widePlan
-          if(/^Digit[01234]$/.test(code))g.planFloor=+code.slice(-1)-1
+          if(/^Digit[01234]$/.test(code)&&(code!=='Digit0'||g.map.minY!==0))g.planFloor=+code.slice(-1)-1
           return
         }
         if(g.choosing){
@@ -169,7 +169,12 @@ export class Controls{
     on(window,'wheel',e=>{
       if(!this.enabled||!e.deltaY)return
       if(g.choosing&&!g.plans)return
-      if(g.plans){e.preventDefault();g.planFloor=(g.planFloor+Math.sign(e.deltaY)+6)%5-1;return}
+      if(g.plans){
+        e.preventDefault()
+        const floor=g.map.minY===0?0:-1,count=4-floor
+        g.planFloor=floor+(g.planFloor-floor+Math.sign(e.deltaY)+count)%count
+        return
+      }
       if(hud.br?.panel){
         if(hud.br.panel==='atlas'){
           e.preventDefault()

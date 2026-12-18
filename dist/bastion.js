@@ -2,6 +2,7 @@
 // Destruction uses a 2D lattice in the plane of each destructible surface.
 // Intact rectangles are coalesced into ordinary AABBs, so visual openings,
 // ballistics, vertical support, AI and player collision all use the same cuts.
+import {lighthouseSites,buildLighthouse} from './lighthouse.js'
 import {weapons} from './balance.js'
 import {gallerySlots,galleryCover} from './gallery.js'
 import {Spatial} from './spatial.js'
@@ -198,8 +199,9 @@ function inside(x,z,margin=0,y=0){
 export const siteNames=['Серверная','Рубка','Библиотека','Мастерская','Экспедиция','Диспетчерская','Склад','Архив','Аппаратная','Релейная','Редакция','Гостиная','Кабинет','Зимний сад','Спальня',
   'Вестибюль','Приёмная','Студия','Галерея','Балкон · запад','Балкон · восток',
   'Винотека','Холодильная','Котельный зал','Насосная','Ремзона','Резерв','Электрощитовая']
+export function sitesFor(variant){return variant===2?lighthouseSites:siteNames}
 export function createBastion(variant=0){
-  variant=variant===1?1:0
+  variant=variant===1||variant===2?variant:0
   const sites=[
     {x:6.3,z:-6,y:0,r:2.1,name:'Серверная',defend:[[6.3,-6,0],[4.2,-7.8,0],[8.5,-4.3,0],[0,-5.5,0],[6.3,-6,H]]},
     {x:-6.3,z:6,y:H,r:2.1,name:'Рубка',defend:[[-6.3,6,H],[-4.2,7.8,H],[-8.5,4.3,H],[1.47,5.5,H],[-6.3,6,0]]},
@@ -230,7 +232,7 @@ export function createBastion(variant=0){
     // The station is closed at deployment. Passageways shared by two
     // interior sectors remain open until a defender boards them up.
     const dx=axis==='x'?.3:0,dz=axis==='z'?.3:0
-    p.exterior=axis!=='y'&&inside(x-dx,z-dz,0,low)!==inside(x+dx,z+dz,0,low)
+    p.exterior=axis!=='y'&&m.inside(x-dx,z-dz,0,low)!==m.inside(x+dx,z+dz,0,low)
     if(kind==='door'&&!p.exterior){p.cells.fill(0);p.removed=p.cells.length}
     m.panels.push(p)
     m.blocks.push(...faces(p))
@@ -239,7 +241,7 @@ export function createBastion(variant=0){
   // Wall intervals are defined in the horizontal axis perpendicular to
   // their normal. Slots carry no gaps at their joints, even after a breach.
   function partition(axis,a,b,q,y,slots=[]){
-    if(variant)slots=gallerySlots(axis,a,b,q,y,sector,slots)
+    if(variant===1)slots=gallerySlots(axis,a,b,q,y,sector,slots)
     const along=axis==='x'
     const region=(u,v,t)=>along?[q,(u+v)/2,t,v-u]:[(u+v)/2,q,v-u,t]
     let at=a
@@ -295,6 +297,7 @@ export function createBastion(variant=0){
     }
     for(const [x,z,w,d,kind] of holes)if(kind)panel(kind,'y',x,z,w,d,top-slab,top)
   }
+  if(variant===2)return buildLighthouse(m,solid,partition,storey)
   // Roof entries are offset from the objectives and serve the outer rooms.
   for(const top of [H,2*H,roof]){
     const gaps=[]

@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define CLASS L"Breakwater.Native.14"
+#define CLASS L"Breakwater.Native.15"
 #define ICON_ID 102
 #define ARRAYSIZEOF(a) (sizeof(a) / sizeof((a)[0]))
 #define EVENT_COUNT 261

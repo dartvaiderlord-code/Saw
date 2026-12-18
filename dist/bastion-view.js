@@ -1,3 +1,4 @@
+import {edgeDistances,finishEdges} from './material-finish.js'
 import {northernPrint,gallerySurface,lightBridges,gallerySculpture} from './bastion-gallery.js'
 import {alpinePrint} from './bastion-prints.js'
 import {fixtureModel} from './bastion-detail.js'
@@ -16,13 +17,14 @@ const memo=new Map()
 function color(c){if(!memo.has(c))memo.set(c,new T.Color(c));return memo.get(c)}
 function rng(s=831){return ()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)}
 class Layer {
-  constructor(){this.xyz=[];this.n=[];this.rgb=[];this.uv=[];this.k=[];this.faces=[]}
+  constructor(){this.xyz=[];this.n=[];this.rgb=[];this.uv=[];this.k=[];this.faces=[];this.boxes=[]}
   v(x,y,z,u,v,w,c,kind,s=0,t=0){
     this.xyz.push(x,y,z);this.n.push(u,v,w);this.rgb.push(c.r,c.g,c.b)
     this.uv.push(s,t);this.k.push(kind)
   }
   box(x,y,z,w,h,d,col,kind=0,angle=0){
     const {position:p,normal:n}=cube.attributes,m=this.xyz.length/3,C=cos(angle),S=sin(angle),c=color(col)
+    this.boxes.push(m,w,h,d)
     for(let j=0;j<p.count;j++){
       const a=p.getX(j)*w,b=p.getZ(j)*d
       this.v(x+a*C+b*S,y+p.getY(j)*h,z-a*S+b*C,n.getX(j)*C+n.getZ(j)*S,n.getY(j),-n.getX(j)*S+n.getZ(j)*C,c,kind)
@@ -32,7 +34,12 @@ class Layer {
   quad(a,b,c,d,col,kind=0,s=0,t=0,w=1,h=1){
     const m=this.xyz.length/3
     const A=new T.Vector3().fromArray(a)
-    const n=new T.Vector3().fromArray(b).sub(A).cross(new T.Vector3().fromArray(d).sub(A)).normalize()
+    // A doubled triangle can be submitted as (a,b,c,c) or (c,c,b,a).
+    // For the reversed face use the second triangle, not a zero normal.
+    const n=new T.Vector3().fromArray(b).sub(A).cross(new T.Vector3().fromArray(d).sub(A))
+    if(n.lengthSq()<1e-20)n.fromArray(c).sub(A).cross(new T.Vector3().fromArray(d).sub(A))
+    if(n.lengthSq()<1e-20)return
+    n.normalize()
     const co=color(col)
     for(const [p,u,v] of [[a,s,t],[b,s+w,t],[c,s+w,t+h],[d,s,t+h]])this.v(...p,n.x,n.y,n.z,co,kind,u,v)
     this.faces.push(m,m+1,m+2,m,m+2,m+3)
@@ -56,6 +63,7 @@ class Layer {
       geo.setAttribute(id,new T.Float32BufferAttribute(data,num))
     }
     geo.setIndex(this.faces)
+    if(material.userData.edgeFinish)edgeDistances(geo,this.boxes)
     const part=new T.Mesh(geo,material)
     part.castShadow=shadow;part.receiveShadow=true;part.userData.ignoreHits=ignore
     group.add(part)
@@ -92,7 +100,7 @@ class Shell extends Layer{
       tile.mesh=tile.layer.draw(group,material,false,true)
       delete tile.layer
     }
-    for(const key of ['xyz','n','rgb','uv','k','faces'])delete this[key]
+    for(const key of ['xyz','n','rgb','uv','k','faces','boxes'])delete this[key]
   }
   update(camera,high,reach){
     const p=camera.position
@@ -199,6 +207,7 @@ function contact(map){
 }
 function surface(maps,ao,lamps,high,clock,map){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
+  mat.userData.edgeFinish=true
   mat.customProgramCacheKey=()=>map.variant===1?'northern-gallery':'white-pass'
   mat.onBeforeCompile=sh=>{
     for(const [i,key] of ['wallTex','timber','cement','paving','oxide','patina','clouds','weathered','rock'].entries())sh.uniforms[key]={value:maps[key==='rock'?9:i]}
@@ -280,8 +289,12 @@ ${facadeGLSL}
       }else if(K>11.5){
         c=vec3(.23,.13,.05)*(.6+.5*dirt);
       }else if(K>10.5){
-        c*=.91+.17*bump;
-        spec=.67;
+        // Wind-blown cornices have grey translucent ice under fresh powder.
+        float drift=texture2D(oxide,st*vec2(.33,1.82)).g;
+        float frost=texture2D(patina,st*2.7).r;
+        c*=mix(vec3(.48,.62,.768),vec3(.97,.989,1.03),smoothstep(.15,.64,drift*.64+.36*bump+.26*N.y));
+        c*=.85+.28*frost;
+        spec=.37;
       }else if(K>9.5){
         vec3 grey=texture2D(rock,st*vec2(.362,.367)).rgb;
         c*=pow(grey,vec3(2.22))*1.743;
@@ -467,11 +480,25 @@ ${facadeGLSL}
 ${map.variant===1?gallerySurface:''}
       c*=K>10.5?1.:.703+.446*dirt;
       diffuseColor.rgb=c*mix(1.,ao,1.-step(10.79,P.y));
-      if(tier>0.){
-        vec2 derivatives=clamp(vec2(dFdx(bump),dFdy(bump)),vec2(-.164),vec2(.164));
-        normal=normalize(normal+vec3(derivatives*1.03,0.));
+      float microHeight=0.;
+      if(tier>.5){
+        float pores=texture2D(oxide,st*mat2(2.12,-.47,.47,2.12)).r;
+        float closeUp=1.-smoothstep(2.,9.,length(vViewPosition));
+        float porous=1.-smoothstep(.15,.55,spec);
+        float relief=mix(.0015,.0048,porous);
+        if(K==10.||K==16.||K==7.)relief=.021;
+        // The contour of a displaced board, chip or tile stays locked to
+        // its painted detail while the player turns or changes FOV.
+        microHeight=relief*(.65*bump+.44*dot(c,vec3(.21,.72,.07)))+.0012*pores*closeUp;
+        diffuseColor.rgb*=1.+clamp(pores-.48,-.29,.29)*(.16+.27*porous)*closeUp;
       }
     `).replace('#include <opaque_fragment>',lightingGLSL)
+    finishEdges(sh,{
+      tier:'tier',radius:'K==2.?.001:mix(.016,.006,spec)',height:'microHeight',
+      roughness:'.76-.49*spec+.27*(dirt-.5)',
+      metal:'(K==3.||K==6.||K==17.)?.66:0.',
+      sun:'vec3(-68.,40.,34.)',wear:'K==2.?0.:.12+.32*conductor+.19*abrasion'
+    })
   }
   return mat
 }
@@ -793,9 +820,32 @@ function panels(group,map,material,siteMaterial){
   }}
 }
 
+// A pillowed cap made of three irregular loops, with snow curling over
+// the lee edge. No additional draw call and no hard square snow slabs.
+function snowCap(t,b){
+  const {x,z,w,d,h}=b,seed=x*43.1+z*13.7,len=20
+  const p=(j,band)=>{
+    const a=TAU*j/len,c=cos(a),s=sin(a)
+    const U=Math.sign(c)*Math.abs(c)**.32,V=Math.sign(s)*Math.abs(s)**.32
+    const f=sin(seed+17*c-5*s)*.012+cos(seed+12*s)*.014
+    const gap=[.013,.064,-.074][band]+f
+    const y=[-.009,.044,.098][band]+f*(band===0?1.31:.68)+.01*s
+    return [x+U*(w*.5+gap),h+y,z+V*(d*.5+gap)]
+  }
+  const center=[x,h+.123,z]
+  for(let i=0;i<len;i++){
+    for(let j=0;j<2;j++)t.quad(p(i,j),p(i,j+1),p(i+1,j+1),p(i+1,j),0xe5f0ff,11)
+    t.quad(p(i,2),center,p(i+1,2),p(i+1,2),0xeff8ff,11)
+    if(i%4===0){
+      const a=p(i,1)
+      t.pole(a,[a[0],h-.036-.129*Math.abs(cos(seed+i)),a[2]],.025,0xd1e4f6,11,5,.11)
+    }
+  }
+}
+
 function modelProp(t,lit,b,rand,labels,map){
   if(b.sector==='yard'&&['container','crate','barrier','supply','planter'].includes(b.kind)||b.sector==='roof'&&['barrier','supply'].includes(b.kind)){
-    t.box(b.x,b.h+.037,b.z,b.w+.045,.088,b.d+.055,0xecf6ff,11)
+    snowCap(t,b)
   }
   if(map.variant===1&&b.kind==='sculpture')return gallerySculpture(t,lit,b,labels)
   if(builtForm(t,lit,b,map)||fixtureModel(t,lit,b,labels)||bespoke(t,lit,b,rand,labels))return
@@ -875,6 +925,29 @@ function modelProp(t,lit,b,rand,labels,map){
     const wood=kind==='crate'||b.mat==='wood'
     const edge=wood?0x845237:ink
     box(x,Y,z,w,H,d,wood?0xb48552:0x6c7761,wood?4:3)
+    if(kind==='crate'&&H>.4&&Math.min(w,d)>.51){
+      // Vertical cleats, plank joins, steel straps and stamped fasteners.
+      const count=Math.max(2,Math.round(H/.218))
+      for(const q of [-1,1]){
+        for(let i=1;i<count;i++){
+          const v=y+H*i/count
+          box(x,v,z+q*d*.5,w-.02,.008,.008,0x513627,4)
+          box(x+q*w*.5,v,z,.008,.008,d-.02,0x513627,4)
+        }
+        for(const a of [-1,1]){
+          const u=x+q*(w*.5-.026),v=z+a*(d*.5-.043)
+          box(u,Y,v,.098,H,.087,0x573623,4)
+          box(u,Y,v,.116,H*.979,.041,0x45535b,3)
+          box(x+q*(w*.5-.124),Y,z+a*(d*.5+.031),.038,H,.016,0x47535c,3)
+          for(const j of [-1,1]){
+            const f=Y+j*(H*.5-.116)
+            box(u,f,v,.134,.112,.129,0x606465,3)
+            box(u,f,v+.071*a,.024,.024,.022,0xb7aa86,3)
+            box(x+q*(w*.5-.124),f,z+a*(d*.5+.043),.047,.048,.021,0xb7aa86,3)
+          }
+        }
+      }
+    }
     for(const s of [-1,1]){
       box(x+s*(w/2-.13),Y,z,.091,H+.033,d+.047,edge,wood?4:3)
       box(x,Y+s*(H/2-.117),z,w+.044,.081,d+.036,edge,wood?4:3)
@@ -987,7 +1060,7 @@ export async function createBastion(scene,map,quality){
     detailReach=7.8+d*.123
   }
   setDistance(quality?150:70)
-  return {group,sun,lamps,setQuality,setDistance,update(dt,camera,g){
+  return {group,sun,lamps,actorField:field,setQuality,setDistance,update(dt,camera,g){
     clock.value+=dt;winter.update(dt,camera,g)
     if(active!==g.map||marked!==g.map.site){
       parts.dispose();bits.reset()
@@ -1592,3 +1665,6 @@ function appointments(group,map,lights,labels){
     dispose(){tex.dispose();printMaterial.dispose()}
   }
 }
+
+// Shared geometry and destructible batches for the coastal station.
+export {Layer, panels, shatter, contact, printShop, lightField}

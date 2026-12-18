@@ -54,3 +54,44 @@ nav .action{height:clamp(33px,5.68vh,69px)}
 @media(max-width:1050px){#netSettings{grid-template-columns:1fr 1.5fr}}
 .netKicker #netVariant{font:15px Cond,sans-serif;text-transform:uppercase;color:#ffd189;padding:4px 7px;background-color:#0c202d;max-width:52vw}
 .netKicker #netVariant:disabled{opacity:1;color:#c9d9de}
+
+/* Each map choice stays next to the mode it launches. */
+#menu .mapSwitch:not(.dmSwitch){grid-template-columns:1.04fr 1.32fr .63fr}
+#menu .dmSwitch{grid-template-columns:1fr 1fr}
+#menu .mapSwitch button{font-weight:500;min-height:clamp(25px,4.1vh,46px);background:#031019aa;color:#b1c8ce}
+#menu .mapSwitch button[aria-pressed=true]{background:#263743e0;border-color:var(--hot);color:white}
+#menu .mapSwitch button:hover,#menu .mapSwitch button:focus-visible{background:#324753;color:white}
+#menu nav{gap:clamp(3px,.64vh,8px);margin-top:2.6vh}
+#menu #dm{border-left:3px solid var(--hot)}
+#menu #dm,#menu #siege{margin-top:-.33vh}
+#menu .tagline em{font-style:normal;color:#e3e7df}
+#menu .art{background-size:cover;background-repeat:no-repeat}
+#menu.lighthouse .art{background-image:linear-gradient(90deg,#0113208a,transparent 58%),linear-gradient(0deg,#020b14aa,transparent 21%),url(assets/lighthouse.webp)}
+#menu[data-preview=reactor] .art{background-image:linear-gradient(90deg,#01132096,transparent 60%),linear-gradient(0deg,#020b14aa,transparent 21%),url(assets/reactor.webp)}
+#menu:is([data-preview=kasbah],[data-preview=port]) .art{background-image:linear-gradient(90deg,#011320a8,transparent 64%),linear-gradient(0deg,#020b14aa,transparent 21%),url(assets/kasbah.webp)}
+#menu[data-preview=island] .art{background-image:linear-gradient(90deg,#011320b9,transparent 62%),linear-gradient(0deg,#020b14aa,transparent 21%),url(assets/radio.webp)}
+#menu.lighthouse #sparks span{height:5vh!important;width:1px!important;animation-duration:1.36s!important;background:linear-gradient(transparent,#daeaff30)}
+#menu[data-preview=reactor] #sparks span,#menu[data-preview=reactor] #sparks:before{display:none}
+#menu[data-preview=reactor] #sparks i{background:#ffdf80;box-shadow:0 0 7px #ffbd5b}
+@media(min-aspect-ratio:4/5){
+  #menu .menuMain{top:50%;transform:translateY(-49%)}
+  #menu h1{font-size:min(9.4vw,13.3vh)}
+  #menu nav{width:clamp(320px,29vw,515px)}
+  #menu .crest{width:clamp(32px,5.5vh,65px)}
+}
+@media(max-height:650px){
+  #menu nav{margin-top:1.7vh;gap:.56vh;width:clamp(260px,34vw,340px)}
+  #menu nav .action{height:5.73vh;font-size:clamp(12px,3.2vh,18px)}
+  #menu .mapSwitch button{min-height:4.7vh;font-size:clamp(10px,2.4vh,13px)}
+  #menu .menuHeader{top:3.1vh}
+  #menu .menuFooter{bottom:3.2vh}
+}
+@media(max-aspect-ratio:4/5){
+  #menu .menuMain{top:auto;bottom:12%;transform:none}
+  #menu nav{width:100%}
+  #menu .art{background-position:66% top;background-size:cover,cover,auto 77%;mask-image:linear-gradient(#000 30%,transparent 90%)}
+  #menu nav .action{font-size:min(4.2vw,2.41vh);height:5.5vh}
+  #menu .mapSwitch button{font-size:min(3.2vw,1.84vh)}
+  #menu .location .coordinates{display:none}
+  #menu .location{font-size:13px}
+}

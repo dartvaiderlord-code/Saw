@@ -1,3 +1,4 @@
+import {reliefGLSL} from './material-finish.js'
 // Белый перевал — the playable yard stays flat. The sculpted banks, treeline,
 // gondola and the rest of the valley lie beyond the perimeter rails.
 import * as T from './lib/three.module.min.js'
@@ -95,7 +96,7 @@ function trailMap(map){
   return texture
 }
 
-function landscape(group,map,maps,trail,inside){
+function landscape(group,map,maps,trail,inside,high){
   // Leave the interior uncovered so the original deck shading is retained
   // through the doors. The slight offset keeps both ground decals and the
   // wheeled drone close to their simulated heights.
@@ -107,10 +108,10 @@ function landscape(group,map,maps,trail,inside){
   grid.setAttribute('understory',shadows)
   const mat=new T.MeshLambertMaterial()
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{frost:{value:maps[4]},strata:{value:maps[8]},prints:{value:trail}})
+    Object.assign(s.uniforms,{powderQuality:high,frost:{value:maps[4]},strata:{value:maps[8]},prints:{value:trail}})
     s.vertexShader='attribute float understory; varying float forestShade; varying vec3 valleyP; varying vec3 valleyN;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvalleyP=position;valleyN=normal; forestShade=understory;')
-    s.fragmentShader='varying float forestShade; varying vec3 valleyP; varying vec3 valleyN;uniform sampler2D frost,strata,prints;\n'+inside+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader=reliefGLSL+'uniform float powderQuality;varying float forestShade; varying vec3 valleyP; varying vec3 valleyN;uniform sampler2D frost,strata,prints;\n'+inside+s.fragmentShader.replace('#include <color_fragment>',`
       if(inLodge(valleyP.xz))discard;
       vec2 xz=valleyP.xz;
       vec2 suv=vec2(.5)+xz*vec2(1.,-1.)/102.4;
@@ -122,10 +123,17 @@ function landscape(group,map,maps,trail,inside){
       float d=length(valleyP-cameraPosition);
       float compression=clamp((1.-path.g)*1.08+(1.-path.b)*.86,0.,1.);
       vec3 snow=mix(vec3(.685,.814,.944),vec3(.846,.898,.957),clamp(ice*1.76,0.,1.));
-      snow*=.936+.19*(grain-.45)+.27*(drift-.4);
+      float scratch=texture2D(strata,xz*mat2(.31,.075,-.075,.59)).r;
+      float pack=smoothstep(.294,.61,drift*.61+scratch*.39);
+      snow*=.83+.31*(grain-.45)+.32*(drift-.4)+.19*pack;
+      // Road grit is pressed into tyre ruts and the lower layer of an
+      // imprint. New snow settles unevenly along the compacted edge.
+      float disturbed=smoothstep(.07,.36,compression);
+      compression=clamp(compression*(.76+grain*.53)+disturbed*.16*scratch,0.,1.);
       vec3 used=mix(vec3(.19,.214,.232),vec3(.386,.425,.521),ice);
       snow=mix(snow,used,compression);
-      snow*=.46+.54*path.r;
+      snow*=.42+.58*path.r;
+      snow=mix(snow,vec3(.073,.063,.049),disturbed*smoothstep(.42,.63,scratch*.58+.42*grain)*.68);
       if(abs(xz.x)>48.||abs(xz.y)>43.){
         vec2 uv=xz*.12+valleyP.y*vec2(.032,.11);
         vec3 rock=textureLod(strata,uv,clamp(log2(max(d,1.)*.27),0.,6.)).rgb;
@@ -137,9 +145,21 @@ function landscape(group,map,maps,trail,inside){
       #include <normal_fragment_begin>
       // Centred derivatives of the snow relief retain fine surface contrast
       // in grazing light without displacing the collision plane.
-      float relief=grain*.32+drift*.51+ice*.23-compression;
-      vec2 ripple=clamp(vec2(dFdx(relief),dFdy(relief))*1.14,-.22,.22);
-      normal=normalize(normal+vec3(-ripple.x,-ripple.y,0.)*(1.-smoothstep(6.,22.,d)));
+      if(powderQuality>.5){
+        float relief=grain*.009+drift*.033+ice*.045+scratch*.014-.034*compression;
+        vec3 n=coatNormal(-vViewPosition,normal,relief);
+        normal=normalize(mix(normal,n,1.-smoothstep(7.,23.,d)));
+      }
+    `).replace('#include <opaque_fragment>',`
+      if(powderQuality>.5){
+        vec3 V=normalize(vViewPosition);
+        vec3 L=mat3(viewMatrix)*normalize(vec3(-68.,40.,34.));
+        vec3 sunny=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.03));
+        outgoingLight+=coatSun(normal,V,L,sunny,.74-.37*compression,vec3(.029));
+        float glitter=smoothstep(.603,.674,grain)*pow(max(0.,dot(normal,normalize(V+L))),7.);
+        outgoingLight+=sunny*glitter*.56*(1.-smoothstep(3.,11.,d));
+      }
+      #include <opaque_fragment>
     `)
   }
   add(group,grid,mat).receiveShadow=true
@@ -363,7 +383,7 @@ export async function createWinter(group,map,maps,clock,high){
     '(abs(p.x-('+x.toFixed(3)+'))<'+(w*.5).toFixed(3)+'&&abs(p.y-('+z.toFixed(3)+'))<'+(d*.5).toFixed(3)+')'
   ).join('||')+';}\n'
   const trail=trailMap(map)
-  const root=landscape(group,map,maps,trail,inside)
+  const root=landscape(group,map,maps,trail,inside,high)
   const dome=sky(group,maps)
   const atlas=conifers(group,root,map),lift=cableway(group,clock)
   const weather=flurries(group,clock,high,inside)

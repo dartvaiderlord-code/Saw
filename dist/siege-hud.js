@@ -173,7 +173,7 @@ function mapKey(g){
   const plan=g.planFloor
   return '<div class="brow"><i class="bars"></i> '+g.map.title+'</div><h3>План станции</h3>'+
     (g.choosing?'<div class="pinHint">Нажмите на номер комнаты для выбора цели</div>':'')+
-    [-1,0,1,2,3].map(i=>'<button data-floor="'+i+'" aria-pressed="'+(i===plan)+'"><kbd>'+(i+1)+'</kbd>'+label[i]+'</button>').join('')+
+    (g.map.minY===0?[0,1,2,3]:[-1,0,1,2,3]).map(i=>'<button data-floor="'+i+'" aria-pressed="'+(i===plan)+'"><kbd>'+(i+1)+'</kbd>'+label[i]+'</button>').join('')+
     '<button data-scale><kbd>5</kbd>'+(g.widePlan?'К зданию':'Весь участок')+'</button>'+
     '<p><b>'+(g.choosing?number(g.currentSite):'A')+'</b>'+g.map.site.name+' · '+label[level(g.map.site)]+'</p>'+
     [['soft','Слабая стена'],['metal','Укрепление'],['deck','Люк или настил'],['rope','Трос']].map(([id,txt])=>'<div class="sKey"><i style="background:'+color[id]+'"></i>'+txt+'</div>').join('')+

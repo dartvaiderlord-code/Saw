@@ -231,7 +231,10 @@ function survival(c,g,ui){
 function siege(c,g,a,feed,k,attack){
   const ref=feed||a,m=g.map,f=level(ref)
   const r=m.rooms.find(r=>Math.abs(ref.x-r.x)<r.w*.5&&Math.abs(ref.z-r.z)<r.d*.5&&level(r)===f)
-  const place=feed?.name||r?.name||(a.rope?'Фасад':f===3?'Терраса':a.z>20?'Южный двор':a.z<-20?'Северный двор':a.x>0?'Восток':'Запад')
+  const yard=m.variant===2
+    ?a.z>19?'Причал':a.z< -19?'Волнолом':a.x>0?'Стапель':'Маяк'
+    :a.z>20?'Южный двор':a.z< -20?'Северный двор':a.x>0?'Восток':'Запад'
+  const place=feed?.name||r?.name||(a.rope?'Фасад':f===3?'Крыша':yard)
   const stance=a.rope?'Трос':Math.abs(a.lean)>.08?(a.lean<0?'Наклон влево':'Наклон вправо'):a.stance==='stand'?'Стоя':a.stance==='crouch'?'Сидя':'Лёжа'
   const hints=g.graphics?.showHints!==false
   box(c,21,194,207,hints?54:30)

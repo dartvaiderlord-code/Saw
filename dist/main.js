@@ -7,17 +7,27 @@ import {Hud} from './hud.js'
 import {Sound} from './sound.js'
 
 const $=id=>document.getElementById(id)
-const siegeMaps=['Белый перевал','Северная галерея']
-const opts={variant:0,difficulty:3,gore:true,level:62,sensitivity:90,touch:'auto',quality:!matchMedia('(pointer:coarse)').matches}
+const siegeMaps=['Белый перевал','Северная галерея','Маяк']
+const dmMaps=['Порт-Азур','Реактор']
+const opts={variant:2,dmVariant:1,difficulty:3,gore:true,level:62,sensitivity:90,touch:'auto',quality:!matchMedia('(pointer:coarse)').matches}
 try { Object.assign(opts,JSON.parse(localStorage.getItem('bw.settings.1'))) } catch {}
-opts.variant=opts.variant===1?1:0
+opts.variant=[0,1,2].includes(opts.variant)?opts.variant:2
+opts.dmVariant=opts.dmVariant===0?0:1
 function selectMap(id){
   opts.variant=id
   $('menu').classList.toggle('gallery',id===1)
+  $('menu').classList.toggle('lighthouse',id===2)
   document.querySelectorAll('[data-map]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.map===id)))
   locationHint()
 }
+function selectDM(id){
+  opts.dmVariant=id
+  document.querySelectorAll('[data-dm]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.dm===id)))
+  locationHint('dm')
+}
+selectDM(opts.dmVariant)
 selectMap(opts.variant)
+document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{selectDM(+b.dataset.dm);settings()})
 document.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{selectMap(+b.dataset.map);settings()})
 const audio=new Sound()
 let g=null,world,hud,controls,modal=null,playing=false,last=0,muted=0,raf=0,pausedAt=0
@@ -174,8 +184,8 @@ async function start(mode,room=null){
   audio.unlock()
   audio.ui('go')
   $('menu').hidden=true
-  const variant=room?.config?.variant??opts.variant
-  $('loadText').textContent=mode==='siege'?siegeMaps[variant]+'  /  Осада':mode==='br'?'Остров Ветров  /  Королевская битва':mode==='range'?'Загрузка полигона':mode==='dm'?'Порт-Азур  /  Дезматч':'Загрузка карты «Касба»'
+  const variant=room?.config?.variant??(mode==='dm'?opts.dmVariant:opts.variant)
+  $('loadText').textContent=mode==='siege'?siegeMaps[variant]+'  /  Осада':mode==='br'?'Остров Ветров  /  Королевская битва':mode==='range'?'Загрузка полигона':mode==='dm'?dmMaps[variant]+'  /  Дезматч':'Загрузка карты «Касба»'
   $('loading').hidden=false
   try{
   network=room
@@ -230,9 +240,11 @@ $('dm').onclick=()=>start('dm')
 $('again').onclick=()=>{const mode=g.mode;quit();start(mode)}
 $('toMenu').onclick=quit
 function locationHint(mode='siege'){
+  const preview=mode==='dm'?(opts.dmVariant?'reactor':'port'):mode==='match'||mode==='range'?'kasbah':mode==='br'?'island':'siege'
+  $('menu').dataset.preview=preview
   if(mode==='siege'||mode==='netplay'||!mode){
     $('mission').textContent=$('locationName').textContent=siegeMaps[opts.variant]
-    $('district').textContent=mode==='netplay'?'Приватная комната · до 10 игроков':opts.variant?'Большие залы · 5 на 5':'Альпийская станция · 5 на 5'
+    $('district').textContent=mode==='netplay'?'Приватная комната · до 10 игроков':opts.variant===2?'Береговая станция · 5 на 5':opts.variant?'Большие залы · 5 на 5':'Альпийская станция · 5 на 5'
     return
   }
   if(mode==='br'){
@@ -243,11 +255,11 @@ function locationHint(mode='siege'){
   }
   const isDM=mode==='dm', practice=mode==='range'
   $('mission').textContent=isDM?'Каждый за себя':practice?'Тренировка':'Касба'
-  $('locationName').textContent=isDM?'Порт-Азур':practice?'Полигон':'Касба'
+  $('locationName').textContent=isDM?dmMaps[opts.dmVariant]:practice?'Полигон':'Касба'
   $('district').textContent=isDM?'15 ботов · 15 минут':practice?'Тир · 11 видов оружия':'Старый город'
 }
 for(const b of document.querySelectorAll('nav button')){
-  for(const type of ['pointerenter','focus'])b.addEventListener(type,()=>locationHint(b.id))
+  for(const type of ['pointerenter','focus'])b.addEventListener(type,()=>locationHint(b.hasAttribute('data-dm')?'dm':b.id))
 }
 document.querySelector('nav').onpointerleave=()=>locationHint()
 function finishSolo(){
@@ -258,7 +270,7 @@ function finishSolo(){
   $('results').hidden=false
   const br=g.mode==='br'
   $('results').classList.toggle('solo',br)
-  $('resultMode').innerHTML='<i class="bars"></i>'+(br?'Королевская битва <span></span> Остров Ветров':'Дезматч <span></span> Порт-Азур')
+  $('resultMode').innerHTML='<i class="bars"></i>'+(br?'Королевская битва <span></span> Остров Ветров':'Дезматч <span></span> '+g.map.title)
   if(br){
     $('outcome').textContent=g.place===1?'Победа':g.place+'-е место'
     $('finalScore').textContent='Из '+g.actors.length+' участников'

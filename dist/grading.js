@@ -1,3 +1,4 @@
+import {meter,film} from './exposure.js'
 import {lightEquipment} from './arsenal.js'
 import {Visor} from './atmosphere.js'
 import * as T from './lib/three.module.min.js'
@@ -72,7 +73,8 @@ const lighting=`
   uniform sampler2D image;
   uniform sampler2D depth;
   uniform vec3 lightSource;
-  uniform bool ssao, highlights;
+  uniform bool ssao, highlights, bounce;
+  uniform vec3 sunDirection;
   uniform vec2 projection;
   uniform vec2 span;
   uniform vec2 px;
@@ -103,7 +105,8 @@ const lighting=`
     float start=6.283185*jitter;
     vec2 ray=vec2(cos(start),sin(start));
     float obscured=0.;
-    if(ssao&&-loc.z<52.){
+    vec3 indirect=vec3(0.);
+    if((ssao||bounce)&&-loc.z<52.){
       // Six azimuths. Accumulate only increases of the horizon angle along
       // each line, with a larger falloff for nearby contact shadows.
       vec2 radius=min(vec2(.18),projection*.51/max(.3,-loc.z));
@@ -112,19 +115,46 @@ const lighting=`
         for(int j=0;j<4;j++){
           float stepNo=(float(j)+.5+.47*jitter)*.25;
           vec2 offset=ray*(radius*stepNo*stepNo+px*1.25);
-          vec3 delta=reconstruct(cell+ivec2(round(offset/px)))-loc;
+          ivec2 neighbour=clamp(cell+ivec2(round(offset/px)),ivec2(0),textureSize(depth,0)-1);
+          vec3 delta=reconstruct(neighbour)-loc;
           float d2=max(.000001,dot(delta,delta));
           float elevation=dot(n,delta)*inversesqrt(d2);
           float angle=max(0.,elevation-horizon);
           float falloff=max(0.,1.-d2*.93);
-          obscured+=angle*falloff*falloff;
+          // Each newly covered portion of the horizon also supplies
+          // diffuse light. Reject distant geometry, sky and backfaces.
+          float solid=angle*falloff*falloff;
+          obscured+=solid;
+          if(bounce&&solid>.015){
+            vec3 radiance=min(texelFetch(image,neighbour,0).rgb,vec3(2.4));
+            indirect+=solid*radiance;
+          }
           horizon=max(horizon,elevation*falloff);
         }
         ray=mat2(.5,.866025,-.866025,.5)*ray;
       }
     }
     float shade=exp(-obscured*.255*(1.-smoothstep(27.,52.,-loc.z)));
-    if(!highlights){gl_FragColor=vec4(0.,0.,0.,max(.32,shade));return;}
+    if(!ssao)shade=1.;
+    // Short, thickness-limited contact rays recover thin details missed by
+    // shadow-map bias. Terminate before discontinuities and screen edges.
+    float sunCos=dot(n,sunDirection);
+    if(ssao&&sunCos>.04&&-loc.z<23.){
+      float blocker=0.;
+      for(int i=0;i<6;i++){
+        float f=(float(i)+.6+jitter)/6.6;
+        vec3 probe=loc+sunDirection*(.24*f)+n*(.0075-.00047*loc.z);
+        vec2 uv=.5-.5*projection*probe.xy/min(-.01,probe.z);
+        if(any(greaterThan(abs(uv-.5),vec2(.496))))break;
+        float dz=reconstruct(ivec2(uv/px)).z-probe.z;
+        blocker=max(blocker,smoothstep(.006,.021,dz)*(1.-smoothstep(.056,.116,dz))*(1.-.6*f));
+      }
+      shade*=1.-blocker*.38*smoothstep(.02,.4,sunCos)*(1.-smoothstep(14.,23.,-loc.z));
+    }
+    vec3 albedo=texelFetch(image,cell,0).rgb;
+    vec3 bounced=indirect*min(vec3(.76),.135+sqrt(max(vec3(.0),albedo)))*.082;
+    // Keep AO in alpha. The two radiance terms are filtered together.
+    if(!highlights){gl_FragColor=vec4(bounced,max(.28,shade));return;}
     vec3 glowSum=vec3(0.);
     for(int i=0;i<14;i++){
       ray=mat2(-.73737,.67549,-.67549,-.73737)*ray;
@@ -142,7 +172,7 @@ const lighting=`
       }
       glowSum+=vec3(.54,.273,.129)*visibility*energy;
     }
-    gl_FragColor=vec4(glowSum/9.1,max(.32,shade));
+    gl_FragColor=vec4(bounced+glowSum*.0145,max(.28,shade));
   }
 `
 const composite=`
@@ -175,8 +205,9 @@ const composite=`
       vec2 dist=vec2(sampleCell*2-pixel)*.5;
       float w=1./(1.+dot(dist,dist));
       float dz=(zAt(sampleCell*2)-z)/(.025+z*.008);
-      light+=w*l.rgb;
-      weight+=w;
+      float edge=w*(.18+.82/(1.+dz*dz));
+      light+=edge*l.rgb;
+      weight+=edge;
       occ+=w*vec2(l.a,1.)/(1.+dz*dz);
     }
     float rayDistance=min(1.,z*length(vec3((coord*2.-1.)/projection,-1.))/32.);
@@ -191,12 +222,13 @@ const composite=`
       blend+=w;
     }
     vec3 color=texture2D(image,coord).rgb*(occ.x/occ.y);
-    color+=vec3(1.,.945,.84)*light*(.154/weight);
+    color+=light/weight;
     if(volumeOn)color=color*(1.-rayDistance*.044)+fog/(blend+.05);
     gl_FragColor=vec4(color,1.);
   }
 `
 const finish=`
+  ${film}
   varying vec2 coord;
   uniform sampler2D beauty;
   uniform sampler2D equipment;
@@ -259,17 +291,7 @@ const finish=`
     }
     col=max(col*(ssao?contact():1.),vec3(.0));
     float v=dot(coord-.5,coord-.5);
-    float y=dot(col,vec3(.2126,.7152,.0722));
-    // Keep dark gear legible while retaining separation between the
-    // tungsten-lit walls and the blue sky bounce.
-    col=mix(vec3(y),col,.973);
-    col*=mix(vec3(.94,.984,1.032),vec3(1.038,1.01,.99),smoothstep(.033,.32,y));
-    col=pow(max(col,vec3(0.)),vec3(1.047))*1.13+vec3(.001,.0017,.0024);
-    col*=mix(vec3(.94,1.,1.065),vec3(1.035,1.,.96),smoothstep(.025,.68,y));
-    // Filmic shoulder retains detail on sunlit stone and the sky.
-    vec3 shoulder=max(col-.64,0.);
-    col=min(col,vec3(.64))+.36*(1.-exp(-shoulder/.36));
-    col*=1.04-.5*v;
+    col=develop(col)*(1.025-.39*v);
     float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
     col+=.011*grain*sqrt(col);
     col+=flash*vec3(1.,.73,.46);
@@ -304,8 +326,13 @@ export class Grade{
     this.mist=target(false)
     this.combined=target()
     this.combined.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
+    this.meters=[target(false),target(false)]
     this.visor=new Visor()
     this.uniforms={
+      bounce:{value:true},sunDirection:{value:new T.Vector3()},
+      lastMeter:{value:null},meterResult:{value:null},resetMeter:{value:true},
+      seconds:{value:0},adapt:{value:true},
+      shadowHue:{value:new T.Vector3()},sunHue:{value:new T.Vector3()},
       ssao:{value:true},highlights:{value:true},volumeOn:{value:true},fxaa:{value:true},
       droplets:{value:this.visor.texture},clarity:{value:0},
       lightSource:{value:new T.Vector3()},
@@ -326,12 +353,25 @@ export class Grade{
       scene.add(new T.Mesh(this.plane,mat))
       return scene
     }
+    this.meter=pass(meter)
     this.volume=pass(mist)
     this.shadow=pass(lighting)
     this.blend=pass(composite)
     this.finish=pass(finish)
   }
-  drops(g,dt){this.uniforms.clarity.value=this.visor.update(g,dt)}
+  drops(g,dt){
+    const u=this.uniforms
+    u.clarity.value=this.visor.update(g,dt)
+    u.seconds.value=Math.min(.12,dt)
+    if(this.map!==g.map){
+      this.map=g.map
+      u.resetMeter.value=true
+      const ocean=g.mode==='siege'&&g.variant===2
+      const steel=g.map.reactor
+      u.shadowHue.value.set(...(ocean?[.82,1.01,1.135]:steel?[.87,1.025,1.108]:[.915,.99,1.083]))
+      u.sunHue.value.set(...(ocean?[1.06,1.014,.96]:steel?[1.048,1.012,.957]:[1.055,1.008,.936]))
+    }
+  }
   resize(w,h){
     this.base.setSize(w,h)
     const side=Math.min(1024,Math.max(256,Math.round(h*.866)))
@@ -378,6 +418,8 @@ export class Grade{
     const u=this.uniforms
     u.projection.value.set(camera.projectionMatrix.elements[0],camera.projectionMatrix.elements[5])
     u.ssao.value=this.options?.ao!==false
+    u.bounce.value=this.options?.bounce!==false&&scale>.71
+    u.adapt.value=this.options?.exposure!==false
     u.highlights.value=this.options?.bloom!==false
     u.fxaa.value=this.options?.antialias!==false
     u.volumeOn.value=this.options?.volume!==false
@@ -387,6 +429,7 @@ export class Grade{
     u.limits.value.set(wc.near,wc.far)
     const sun=u.lightSource.value
     sun.copy(camera.userData.sun).transformDirection(camera.matrixWorldInverse)
+    u.sunDirection.value.copy(sun)
     const energy=T.MathUtils.smoothstep(-sun.z,.44,.95)
     sun.set(.5-.5*sun.x*u.projection.value.x/Math.min(-.01,sun.z),
       .5-.5*sun.y*u.projection.value.y/Math.min(-.01,sun.z),energy)
@@ -394,6 +437,15 @@ export class Grade{
     renderer.setRenderTarget(this.base)
     renderer.clear()
     renderer.render(scene,camera)
+    if(u.adapt.value){
+      const [old,next]=this.meters
+      u.lastMeter.value=old.texture
+      renderer.setRenderTarget(next)
+      renderer.render(this.meter,this.camera)
+      u.meterResult.value=next.texture
+      u.resetMeter.value=false
+      this.meters.reverse()
+    }else u.resetMeter.value=true
     this.magnify(renderer,scene,camera,actors.lens,scale)
     const sunShadow=port.sun.shadow
     u.destination.value.copy(port.sun.position).normalize()
@@ -417,8 +469,8 @@ export class Grade{
     renderer.render(this.finish,this.camera)
   }
   dispose(){
-    for(const t of [this.base,this.light,this.combined,this.mist,this.lensView])t.dispose()
-    for(const p of [this.shadow,this.blend,this.finish,this.volume])p.children[0].material.dispose()
+    for(const t of [this.base,this.light,this.combined,this.mist,this.lensView,...this.meters])t.dispose()
+    for(const p of [this.shadow,this.blend,this.finish,this.volume,this.meter])p.children[0].material.dispose()
     this.plane.dispose();this.visor.texture.dispose()
   }
 }

@@ -1,3 +1,4 @@
+import {edgeDistances,finishEdges,reliefGLSL} from './material-finish.js'
 import {monument} from './district-view.js'
 import * as T from './lib/three.module.min.js'
 
@@ -153,15 +154,15 @@ function landUse(map,size){
   tex.flipY=false;tex.anisotropy=4
   return tex
 }
-function groundMat(tex,mask){
+function groundMat(tex,mask,tier,clock){
   const mat=new T.MeshLambertMaterial()
   mat.onBeforeCompile=s=>{
     for(const [i,name] of ['grassland','stone','litter','asphalt','useMap'].entries())
       s.uniforms[name]={value:i<4?tex[i]:mask}
-    s.uniforms.highland={value:tex[14]}
-    s.vertexShader='varying vec3 vP; varying float vSlope;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      vP=position;vSlope=normal.y;`)
-    s.fragmentShader=`varying vec3 vP;varying float vSlope;
+    Object.assign(s.uniforms,{highland:{value:tex[14]},tier,clock})
+    s.vertexShader='varying vec3 vP,vFace; varying float vSlope;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vP=position;vSlope=normal.y;vFace=normal;`)
+    s.fragmentShader=reliefGLSL+`varying vec3 vP,vFace;varying float vSlope;uniform float tier,clock;
     uniform sampler2D grassland,stone,litter,asphalt,useMap,highland;
     `+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 g=vP.xz;
@@ -170,6 +171,24 @@ function groundMat(tex,mask){
       vec3 dirt=texture2D(litter,g*.34).rgb;
       vec3 gravel=texture2D(stone,g*.211).rgb;
       vec3 tar=texture2D(asphalt,g*.196).rgb;
+      float closeUp=1.-smoothstep(27.,98.,distance(cameraPosition,vP));
+      // Crossfade two non-commensurate orientations using a continuous
+      // world mask. On steep banks blend a second pair of projections,
+      // weighted by surface aspect, to avoid long stretched cliff pixels.
+      if(tier>.5){
+        vec2 crossUV=mat2(.71,.81,-.81,.71)*g;
+        float scatter=smoothstep(.102,.269,big.g);
+        blade=mix(blade,texture2D(grassland,crossUV*.385).rgb,scatter*.73);
+        dirt=mix(dirt,texture2D(litter,crossUV*.331).rgb,scatter*.72);
+        tar=mix(tar,texture2D(asphalt,crossUV*.127).rgb,.12+.59*scatter);
+        if(vSlope<.94){
+          vec3 weights=vFace*vFace;weights*=weights;
+          vec3 side=texture2D(stone,vP.zy*.21).rgb;
+          vec3 front=texture2D(stone,vP.xy*.21).rgb;
+          vec3 tri=(weights.x*side+weights.z*front+weights.y*gravel)/dot(weights,vec3(1.));
+          gravel=mix(gravel,tri,1.-smoothstep(.76,.94,vSlope));
+        }
+      }
       vec3 chart=texture2D(useMap,(g+(big.gr-.14)*.751+(blade.rg-.17)*.22)/2304.+.5).rgb;
       float moor=.55+.35*sin(g.x*.037+sin(g.y*.028)*2.)*cos(g.y*.013+g.x*.007);
       vec3 field=blade*vec3(.684,1.36,.651)*(.568+big.r*2.9);
@@ -196,10 +215,28 @@ function groundMat(tex,mask){
       vec3 roadway=tar*vec3(.923,.952,.969)*(.67+big.r+blade.r*.246-rubber)+gravel*.037;
       field=mix(field,roadway,lane);
       field+=vec3(.273,.259,.211)*smoothstep(.796,.975,chart.r)*(.83+tar.r*1.41);
-      float clouds=.5+.24*sin(g.x*.011+g.y*.004)+.17*cos(g.y*.013-g.x*.003)+.09*sin(g.x*.032+g.y*.021);
+      vec2 wind=g+clock*vec2(.831,.392);
+      float clouds=.5+.24*sin(wind.x*.011+wind.y*.004)+.17*cos(wind.y*.013-wind.x*.003)+.09*sin(wind.x*.032+wind.y*.021);
       float shade=smoothstep(.633,.857,clouds);
       field*=mix(vec3(1.),vec3(.594,.653,.721),shade);
-      diffuseColor.rgb=field*clamp(1.-chart.b*.931,.28,1.);
+      float wetShore=1.-smoothstep(.04,1.08,vP.y+.57*(tar.r-.19));
+      diffuseColor.rgb=field*clamp(1.-chart.b*.931,.28,1.)*(1.-.274*wetShore);
+    `).replace('#include <normal_fragment_maps>',`
+      if(tier>.5){
+        float relief=mix(dot(field,vec3(.31,.53,.16))*.021,tar.g*.011,lane);
+        vec3 detail=coatNormal(-vViewPosition,normal,relief);
+        normal=normalize(mix(normal,detail,closeUp));
+      }
+    `).replace('#include <opaque_fragment>',`
+      if(tier>.5){
+        float roughness=.87-.25*lane-.59*wetShore;
+        vec3 energy=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.024));
+        vec3 V=normalize(vViewPosition);
+        outgoingLight+=coatSun(normal,V,mat3(viewMatrix)*normalize(vec3(.797,.765,.605)),energy,roughness,vec3(.029));
+        float skimming=pow(1.-clamp(dot(V,normal),0.,1.),4.);
+        outgoingLight+=vec3(.13,.21,.27)*skimming*wetShore;
+      }
+      #include <opaque_fragment>
     `)
   }
   return mat
@@ -256,13 +293,14 @@ export async function createIsland(scene,map,quality=true){
   const oldFog=scene.fog,oldBack=scene.background,clock={value:0}
   const fog=new T.FogExp2(0xc8d7e5,.0017)
   const mask=landUse(map,quality?4096:2048)
-  const land=terrain(group,map,groundMat(tex,mask))
+  const tier={value:+!!quality}
+  const land=terrain(group,map,groundMat(tex,mask,tier,clock))
   sky(group,tex[6])
   const bed=sea(group,tex[1],clock,map,tex[6])
-  const detail=islandDetail(group,map,tex,clock)
+  const detail=islandDetail(group,map,tex,clock,tier)
   scene.fog=fog;scene.background=new T.Color(0xcddbe8)
   scene.add(group)
-  function setQuality(high){quality=high;sun.castShadow=high}
+  function setQuality(high){quality=high;sun.castShadow=high;tier.value=+!!high}
   setQuality(quality)
   return {group,sun,lamps,setQuality,update(dt,camera,g){
     clock.value+=dt
@@ -285,7 +323,7 @@ export async function createIsland(scene,map,quality=true){
 // Unindexed faces are batched by district and distance, so adding a
 // windowsill or a doorframe does not require another draw call.
 class Batch {
-  constructor(){this.p=[];this.n=[];this.t=[];this.i=[];this.c=[];this.k=[]}
+  constructor(){this.p=[];this.n=[];this.t=[];this.i=[];this.c=[];this.k=[];this.boxes=[]}
   quad(a,b,c,d,normal,color,k=0,u=0,v=0,w=1,h=1){
     const j=this.p.length/3,co=typeof color==='number'?palette(color):color
     this.i.push(j,j+1,j+2,j,j+2,j+3)
@@ -295,6 +333,7 @@ class Batch {
   }
   // Box coords are centred in XZ. Y is the BASE of the box.
   box(x,y,z,w,h,d,color,k=0){
+    this.boxes.push(this.p.length/3,w,h,d)
     const a=x-w*.5,b=x+w*.5,c=z-d*.5,e=z+d*.5,t=y+h
     this.quad([a,y,e],[b,y,e],[b,t,e],[a,t,e],[0,0,1],color,k)
     this.quad([b,y,c],[a,y,c],[a,t,c],[b,t,c],[0,0,-1],color,k)
@@ -319,6 +358,7 @@ class Batch {
     const g=new T.BufferGeometry()
     for(const [name,array,size] of [['position',this.p,3],['normal',this.n,3],['color',this.c,3],['uv',this.t,2],['design',this.k,1]])g.setAttribute(name,new T.Float32BufferAttribute(array,size))
     g.setIndex(this.i);g.computeBoundingSphere()
+    if(material.userData.edgeFinish)edgeDistances(g,this.boxes,true)
     const o=new T.Mesh(g,material);o.castShadow=shadow;o.receiveShadow=true
     group.add(o);return o
   }
@@ -329,9 +369,12 @@ function palette(c){
   return colors.get(c)
 }
 
-function townMaterial(tex){
+function townMaterial(tex,tier){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
+  mat.userData.edgeFinish=true
   mat.onBeforeCompile=s=>{
+    s.uniforms.tier=tier
+    s.uniforms.skyGlass={value:tex[6]}
     const names=['cement','brick','damp','board','cliff','pine','concrete','panels','masonry','plaster','corrosion']
     for(const [i,t] of [9,4,11,10,1,5,12,13,15,16,17].entries())s.uniforms[names[i]]={value:tex[t]}
     const head='varying vec3 vData;varying vec2 vMeter;varying vec3 loc;\n'
@@ -339,7 +382,7 @@ function townMaterial(tex){
       vData=vec3(uv,design);loc=position;
       vMeter=abs(normal.y)>.64?position.xz:vec2(position.x*normal.z-position.z*normal.x,position.y);
     `)
-    s.fragmentShader=head+`uniform sampler2D cement,brick,damp,board,cliff,pine,concrete,panels,masonry,plaster,corrosion;
+    s.fragmentShader=head+`uniform float tier; uniform sampler2D skyGlass,cement,brick,damp,board,cliff,pine,concrete,panels,masonry,plaster,corrosion;
     float rib(float coord,float amount){
       float a=abs(fract(coord)-.5);
       return (1.-smoothstep(.0,amount,a))*max(0.,1.-fwidth(coord)*1.5);
@@ -351,6 +394,7 @@ function townMaterial(tex){
       vec3 wear=texture2D(cement,p*.347).rgb;
       float grime=texture2D(damp,p*.132).g;
       vec3 surface=wear*2.15+.37;
+      vec3 windowRadiance=vec3(0.);
       if(type<.5){
         surface=(wear*1.52+.18)*(.714+grime*.931)*(.683+texture2D(concrete,p*.308).rgb*2.83);
       }else if(type<1.5){
@@ -382,9 +426,25 @@ function townMaterial(tex){
         vec3 ref=normalize(cameraPosition-loc);
         glass+=vec3(.045,.065,.092)*smoothstep(-.05,.482,-ref.y);
         glass*=.511+.86*step(.45,fract(loc.x*.028+loc.z*.053));
-        float shine=pow(max(0.,dot(normalize(vec3(.797,.765,.605)),reflect(-ref,normalize(cross(dFdx(loc),dFdy(loc)))))),12.);
-        glass+=vec3(.409,.337,.228)*shine;
-        diffuseColor.rgb=mix(glass,diffuseColor.rgb,mullion);
+        vec3 paneNormal=normalize(cross(dFdx(loc),dFdy(loc)));
+        vec3 reflection=reflect(-ref,paneNormal);
+        float shine=pow(max(0.,dot(normalize(vec3(.797,.765,.605)),reflection)),38.);
+        windowRadiance=vec3(.971,.732,.416)*shine;
+        if(tier>.5){
+          vec2 coords=vec2(atan(reflection.z,reflection.x)*.15915494+.5,
+                           asin(clamp(reflection.y,0.,1.))*.415+.5);
+          float angle=1.-abs(dot(ref,paneNormal));
+          vec3 environment=textureLod(skyGlass,coords,2.1).rgb;
+          float skyLine=smoothstep(-.072,.19,reflection.y);
+          windowRadiance+=mix(vec3(.037,.045,.054),environment,skyLine)*(.117+.49*pow(angle,4.));
+          // Parallel blind slats behind the glazing move against the frame.
+          vec2 parallax=uv0-.109*vec2(dot(ref,vec3(paneNormal.z,0.,-paneNormal.x)),ref.y)
+                     /max(.21,dot(ref,paneNormal));
+          float slat=.39+.61*smoothstep(.13,.38,fract(parallax.y*15.));
+          float room=fract(dot(floor(loc*vec3(.49,.314,.49)),vec3(.817,.437,.712)));
+          windowRadiance+=vec3(.124,.077,.034)*slat*step(.61,room)*step(.09,parallax.y);
+        }
+        windowRadiance*=1.-mullion;
         float stains=texture2D(damp,p*vec2(.781,.298)).g;
         glass*=mix(.694,1.4,stains);
         diffuseColor.rgb=mix(glass,diffuseColor.rgb,mullion);
@@ -407,7 +467,24 @@ function townMaterial(tex){
         surface=texture2D(pine,vec2(uv0.x,loc.y*.333)).rgb*2.6;
       }
       float rain=smoothstep(.02,.31,texture2D(damp,p*vec2(.464,.104)).r);
-      diffuseColor.rgb*=surface*(.784+.274*rain);`)
+      diffuseColor.rgb*=surface*(.784+.274*rain);
+      // The undersides of ledges stay cool. A dark reveal around the
+      // recessed glass ties the panes to the facade at all distances.
+      if(type==10.){
+        vec2 rim=min(uv0,1.-uv0);
+        diffuseColor.rgb*=.57+.43*smoothstep(0.,.074,min(rim.x,rim.y));
+      }
+      `).replace('#include <opaque_fragment>',`
+        outgoingLight+=windowRadiance;
+        #include <opaque_fragment>
+      `)
+    finishEdges(s,{
+      tier:'tier',radius:'.017-.008*conductor',
+      height:'type==10.?0.:dot(surface,vec3(.17,.61,.22))*(type==1.||type==9.||type==15.?.008:.0024)',
+      metal:'(type==4.||type==5.||type==6.||type==17.)?.62:0.',
+      roughness:'type==10.?.32:.79-.45*conductor+.13*(rain-.49)',
+      sun:'vec3(.797,.765,.605)',wear:'.21+.25*conductor'
+    })
   }
   return mat
 }
@@ -474,6 +551,12 @@ function plantMaterial(tex,threshold,clock,canopy=false){
       transformed.x+=uv.y*uv.y*sway*${canopy?'.113':'.076'};
     `)
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
+      .replace('#include <opaque_fragment>',`
+        float lightThrough=pow(max(0.,dot(-normalize(vViewPosition),mat3(viewMatrix)*normalize(vec3(.797,.765,.605)))),4.);
+        float leafHeight=smoothstep(.04,.96,vMapUv.y);
+        outgoingLight*=mix(.48,1.17,leafHeight);
+        outgoingLight+=diffuseColor.rgb*vec3(1.,.817,.391)*lightThrough*(.17+.54*leafHeight);
+        #include <opaque_fragment>`)
   }
   mat.customProgramCacheKey=()=>canopy?'boughs':'sedge'
   return mat
@@ -532,8 +615,8 @@ function grass(group,map,material){
     obj.count=count;obj.instanceMatrix.needsUpdate=true
   }
 }
-function islandDetail(group,map,tex,clock){
-  const solid=townMaterial(tex)
+function islandDetail(group,map,tex,clock,tier){
+  const solid=townMaterial(tex,tier)
   const landscape=forest(group,map,plantMaterial(tex[7],.335,clock,true),solid,tex)
   const sward=grass(group,map,plantMaterial(tex[8],.292,clock))
   const built=towns(group,map,solid)

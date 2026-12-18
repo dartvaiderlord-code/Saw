@@ -266,9 +266,10 @@ export class SiegeAI{
       if(!s.hatch){
         // Last resort after destroyed/disabled charges: walk off the roof
         // above a clear side courtyard to rejoin the ground team.
-        const dir=a.z<0?-1:1
-        s.edge??=point(5*dir,19.51*dir,roof)
-        if(Math.abs(a.z)<19.31||Math.abs(a.x-s.edge.x)>.6)return this.moveTo(a,s.edge,dt)
+        const exit=g.map.roofExit
+        const dir=exit?Math.sign(exit.z):a.z<0?-1:1
+        s.edge??=point(exit?.x??5*dir,exit?.z??19.51*dir,roof)
+        if(a.z*dir<s.edge.z*dir-.2||Math.abs(a.x-s.edge.x)>.6)return this.moveTo(a,s.edge,dt)
         return {vz:dir*2.6}
       }
       s.edge=null

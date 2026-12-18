@@ -39,7 +39,10 @@ export class World{
     this.camera.far=br?4800:assault?520:185
     this.camera.near=br?.117:.06
     this.camera.updateProjectionMatrix()
-    const load=br?(await import('./island-view.js')).createIsland:assault?(await import('./bastion-view.js')).createBastion:createPort
+    const load=br?(await import('./island-view.js')).createIsland
+      :assault&&g.variant===2?(await import('./lighthouse-view.js')).createLighthouse
+      :assault?(await import('./bastion-view.js')).createBastion
+      :g.map.reactor?(await import('./reactor-view.js')).createReactor:createPort
     const [port,actors]=await Promise.all([load(this.scene,g.map,quality),this.actors||createActors(this.scene,this.camera)])
     if(br)this.island=await skyfall(this.scene)
     if(assault){
@@ -218,7 +221,7 @@ export class World{
     }
     c.updateProjectionMatrix()
     c.updateMatrixWorld()
-    updateArsenal(g,c,dt,this.quality,this.grade?.base.texture||null)
+    updateArsenal(g,c,dt,this.quality,this.grade?.base.texture||null,this.port)
     this.actors.update(g,dt,this.aim,this.quality)
     this.port.update(dt,c,g,this.quality)
     this.island?.update(dt,c,g,this.quality)
@@ -227,7 +230,7 @@ export class World{
     this.feeds?.update(dt,c,g)
     this.rockets(g)
     if(this.grade&&this.scale>.7)this.port.reflect?.(r,c)
-    this.motes(this.quality&&g.mode!=="br"&&g.mode!=="siege",dt,r.domElement.height,c.userData.sun)
+    this.motes(this.quality&&!g.map.reactor&&g.mode!=="br"&&g.mode!=="siege",dt,r.domElement.height,c.userData.sun)
     this.grade?.drops(g,dt)
     this.fx.frame(g,c,dt,this.quality,r.domElement.height,this.actors)
     if(this.grade)this.grade.render(r,this.scene,c,this.actors,this.flash,this.port,this.scale)

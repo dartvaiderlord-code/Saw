@@ -15,6 +15,8 @@ export const groups={
     {key:'fov',label:'Угол обзора по вертикали',initial:67,values:[55,60,65,67,70,75,80,85,90],format:x=>x+'°'},
     {key:'scope',label:'Оптика',initial:'auto',values:['auto','full','fast'],high:true},
     {key:'ao',label:'Контактные тени · SSAO',initial:true,high:true},
+    {key:'bounce',label:'Отражённый свет · SSIL',initial:true,high:true},
+    {key:'exposure',label:'Адаптация к освещению',initial:true,high:true},
     {key:'antialias',label:'Сглаживание · FXAA',initial:true,high:true},
     {key:'volume',label:'Объёмный свет',initial:true,high:true},
     {key:'bloom',label:'Ореолы ярких источников',initial:true,high:true}

@@ -5,14 +5,16 @@ import {bindings,keyName,bind,resetBindings} from '../../dist/bindings.js'
 import {loadGraphics,groups} from '../../dist/preferences.js'
 
 const ice='#f6f6ee',dim='#b7ced9',line='#a0c1ce44',accent='#ff6534',cyan='#6ceaff',ink='#04151e'
-const maps=['Белый перевал','Северная галерея']
+const maps=['Белый перевал','Северная галерея','Маяк']
+const dmMaps=['Порт-Азур','Реактор']
 const names={siege:'Осада',br:'Королевская битва',match:'Тактика',dm:'Дезматч',range:'Полигон'}
 const file=path.join(process.env.LOCALAPPDATA||__dirname,'Breakwater','Native','options.json')
 export function preferences(){
-  const o={level:62,sensitivity:90,variant:0,difficulty:3,gore:true,quality:true}
+  const o={level:62,sensitivity:90,variant:2,dmVariant:1,difficulty:3,gore:true,quality:true}
   try{Object.assign(o,JSON.parse(fs.readFileSync(file,'utf8')))}catch{}
   o.graphics=loadGraphics(o.graphics,o.quality)
-  o.variant=Number(o.variant===1)
+  if(![0,1,2].includes(o.variant))o.variant=2
+  o.dmVariant=o.dmVariant===0?0:1
   return o
 }
 const options=[
@@ -24,7 +26,7 @@ const options=[
 const labels={low:'Редкая',normal:'Средняя',high:'Густая',full:'Вторая камера',fast:'Увеличение кадра',auto:'Авто'}
 export async function interfaceLayer(c,opts,events){
   const img=name=>loadImage(path.join(__dirname,'assets',name))
-  const art=await Promise.all(['white-pass.webp','gallery14.webp'].map(img))
+  const art=await Promise.all(['white-pass.webp','gallery14.webp','lighthouse.webp','reactor.webp'].map(img))
   const guns=await Promise.all(Array.from({length:11},(_,i)=>img('gun-'+i+'.png')))
   let mx=0,my=0,actions=[],panel=0,listen=null
   const inside=(x,y,w,h)=>mx>=x&&my>=y&&mx<x+w&&my<y+h
@@ -72,8 +74,8 @@ export async function interfaceLayer(c,opts,events){
       fs.writeFileSync(file,JSON.stringify(opts,null,2))
     }catch(e){console.warn(e.message)}
   }
-  function backdrop(dark=false){
-    const image=art[opts.variant]
+  function backdrop(dark=false,reactor=false){
+    const image=art[reactor?3:opts.variant]
     const scale=Math.max(1280/image.width,720/image.height)
     c.drawImage(image,(1280-image.width*scale)/2,(720-image.height*scale)/2,image.width*scale,image.height*scale)
     const shade=c.createLinearGradient(0,0,950,0)
@@ -89,11 +91,12 @@ export async function interfaceLayer(c,opts,events){
     c.restore()
   }
   function home(message){
-    backdrop()
+    const preview=opts.dmVariant===1&&inside(79,466,556,47)
+    backdrop(false,preview)
     text('BREAKWATER',75,92,90,ice,'Brand','left',540)
     bars(84,152)
-    text('ТАКТИЧЕСКИЙ FPS   /   '+maps[opts.variant].toUpperCase(),124,159,17,ice,'Cond')
-    for(let i=0;i<2;i++){
+    text('ТАКТИЧЕСКИЙ FPS   /   '+(preview?dmMaps[1]:maps[opts.variant]).toUpperCase(),124,159,17,ice,'Cond')
+    for(let i=0;i<maps.length;i++){
       const x=79+187*i
       const selected=opts.variant===i
       rect(x,206,184,40,inside(x,206,184,40)?'#295065':'#0b2330de')
@@ -103,8 +106,12 @@ export async function interfaceLayer(c,opts,events){
     }
     const modes=[['siege','5 НА 5'],['lan','LAN'],['br','64'],['match','3 НА 3'],['dm','15 МИН'],['range',''],['settings','']]
     modes.forEach(([id,hint],i)=>{
-      const label=({lan:'Сетевая осада',settings:'Настройки',match:'Играть'})[id]||names[id]
+      const label=({lan:'Сетевая осада',settings:'Настройки',match:'Касба'})[id]||names[id]
       button(label.toUpperCase(),79,254+i*53,371,47,()=>events.choose(id),!i,hint)
+      if(id==='dm')button(dmMaps[opts.dmVariant],453,254+i*53,184,47,()=>{
+        opts.dmVariant=1-opts.dmVariant
+        save()
+      },false,'СМЕНИТЬ')
     })
     button('ВЫХОД',79,652,116,36,events.quit)
     text('F11    ВО ВЕСЬ ЭКРАН',221,670,14,dim,'Mono')
@@ -112,22 +119,22 @@ export async function interfaceLayer(c,opts,events){
     else{
       rect(891,614,389,72,'#03161dd9')
       rect(890,614,3,72,accent)
-      text(maps[opts.variant].toUpperCase(),918,635,20,ice,'Cond')
-      text(opts.variant?'Большие залы  /  28 целей':'Альпийская станция  /  28 целей',918,663,15,dim)
+      text((preview?dmMaps[1]:maps[opts.variant]).toUpperCase(),918,635,20,ice,'Cond')
+      text(preview?'Дезматч  /  Электростанция':['Альпийская станция  /  28 целей','Большие залы  /  28 целей','Береговая станция  /  12 целей'][opts.variant],918,663,15,dim)
     }
   }
-  function loading(mode){
-    backdrop(true)
+  function loading(mode,variant){
+    backdrop(true,mode==='dm'&&variant===1)
     bars(86,478)
     text('ЗАГРУЗКА   /   '+names[mode].toUpperCase(),124,486,18,dim,'Cond')
-    text(mode==='siege'?maps[opts.variant]:names[mode],78,555,64,ice,'Cond')
+    text(mode==='siege'?maps[variant]:mode==='dm'?dmMaps[variant]:names[mode],78,555,64,ice,'Cond')
     rect(80,635,1110,2,line);rect(80,635,310,2,accent)
   }
   function pause(g){
     backdrop(true)
     bars(86,160)
     text('ПАУЗА   /   '+names[g.mode].toUpperCase(),125,167,19,ice,'Cond')
-    text(g.mode==='siege'?g.map.title:names[g.mode],79,224,50,ice,'Cond')
+    text(g.mode==='siege'?g.map.title:g.mode==='dm'?dmMaps[g.variant]:names[g.mode],79,224,50,ice,'Cond')
     button('ПРОДОЛЖИТЬ',80,306,353,52,events.back,true,'Esc')
     button('НАСТРОЙКИ',80,366,353,52,()=>events.choose('settings'))
     button('В ГЛАВНОЕ МЕНЮ',80,426,353,52,()=>events.menu())
